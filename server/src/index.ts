@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { parseArgs } from "node:util";
 import { WebSocketServer } from "ws"; // ws turns TCP_NODELAY on for every socket
@@ -13,7 +13,14 @@ const fakeDelayMs = Number(values["fake-delay"]);
 if (!Number.isFinite(fakeDelayMs) || fakeDelayMs < 0) throw new Error("--fake-delay needs a number of ms");
 
 const page = new URL("../web/index.html", import.meta.url);
+// Lets a phone install the app from its browser, no USB needed.
+const apk = new URL("../../android/app/build/outputs/apk/debug/app-debug.apk", import.meta.url);
+
 const http = createServer((req, res) => {
+  if (req.url === "/app.apk" && existsSync(apk)) {
+    res.writeHead(200, { "content-type": "application/vnd.android.package-archive" }).end(readFileSync(apk));
+    return;
+  }
   if (req.url !== "/") return void res.writeHead(404).end();
   res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(readFileSync(page));
 });

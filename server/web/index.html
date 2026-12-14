@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Switch-Lite test page</title>
+<style>body{font:20px system-ui;margin:24px}#state{font-size:32px;font-weight:700}</style>
+<h1>Switch-Lite test page</h1>
+<p id="state">Connecting…</p>
+<p id="rtt"></p>
+<script>
+  const state = document.getElementById("state");
+  const ws = new WebSocket(`ws://${location.host}`);
+  let id = 0;
+  const ping = () => ws.send(JSON.stringify({ type: "ping", id: ++id, t1: Math.round(performance.now() * 1e6) }));
+  ws.onopen = () => { state.textContent = "Connected ✅"; ping(); };
+  ws.onclose = () => { state.textContent = "Disconnected ❌ (reload to retry)"; };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    const rtt = (performance.now() * 1e6 - m.t1 - (m.t3 - m.t2)) / 1e6;
+    document.getElementById("rtt").textContent = `Round trip ${rtt.toFixed(1)} ms (ping ${m.id})`;
+    setTimeout(ping, 500);
+  };
+</script>

@@ -19,24 +19,40 @@ class MainActivity : ComponentActivity() {
     private var wifiBound by mutableStateOf(false)
 
     private lateinit var wifi: WifiBinding
-    private val sync = SyncClient(onStatus = { status = it }, onEstimate = { estimate = it })
+    private val sync: SyncClient = SyncClient(
+        onStatus = { status = it },
+        onEstimate = { estimate = it },
+        onFlash = { at, offset -> debug.flash(at, offset) },
+    )
+    private lateinit var debug: DebugSession
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         wifi = WifiBinding(this) { wifiBound = it }
         wifi.start()
+        debug = DebugSession(this) { sync }
         if (Build.VERSION.SDK_INT >= 37) requestPermissions(arrayOf("android.permission.ACCESS_LOCAL_NETWORK"), 0)
 
         val prefs = getPreferences(MODE_PRIVATE)
         val savedIp = prefs.getString("ip", Config.DEFAULT_SERVER_IP)!!
         setContent {
-            ConnectScreen(savedIp, status, wifiBound, estimate) { ip ->
+            ConnectScreen(savedIp, status, wifiBound, estimate, debug) { ip ->
                 prefs.edit().putString("ip", ip).apply()
                 estimate = null
                 sync.connect(ip)
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        debug.start()
+    }
+
+    override fun onPause() {
+        debug.stop()
+        super.onPause()
     }
 
     override fun onDestroy() {

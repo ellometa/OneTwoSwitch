@@ -16,6 +16,7 @@
   ws.onclose = () => { state.textContent = "Disconnected ❌ (reload to retry)"; };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
+    if (m.type !== "pong") return;
     const rtt = (performance.now() * 1e6 - m.t1 - (m.t3 - m.t2)) / 1e6;
     document.getElementById("rtt").textContent = `Round trip ${rtt.toFixed(1)} ms (ping ${m.id})`;
     setTimeout(ping, 500);

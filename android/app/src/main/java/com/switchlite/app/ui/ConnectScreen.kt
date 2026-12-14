@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.switchlite.app.Config
+import com.switchlite.app.DebugSession
 import com.switchlite.app.timesync.Estimate
 
 @Composable
@@ -34,11 +35,12 @@ fun ConnectScreen(
     status: String,
     wifiBound: Boolean,
     estimate: Estimate?,
+    debug: DebugSession,
     onConnect: (String) -> Unit,
 ) {
     var ip by rememberSaveable { mutableStateOf(savedIp) }
     MaterialTheme {
-        Surface(Modifier.fillMaxSize()) {
+        Surface(Modifier.fillMaxSize(), color = if (debug.flashing) Color.Yellow else MaterialTheme.colorScheme.surface) {
             Column(
                 Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -48,6 +50,11 @@ fun ConnectScreen(
                 Text(status)
                 Text("Wi-Fi bound: ${if (wifiBound) "yes" else "no"}")
                 if (estimate != null) SyncStats(estimate)
+                Text("Gyro: %.1f rad/s at %.0f Hz".format(debug.gyro, debug.rateHz))
+                Text("Flicks: ${debug.flicks}", fontSize = 32.sp)
+                Button(onClick = debug::toggleRecording, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (debug.recording) "Stop and send trace" else "Record sensor trace")
+                }
             }
         }
     }

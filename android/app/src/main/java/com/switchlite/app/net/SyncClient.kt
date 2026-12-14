@@ -24,10 +24,20 @@ import kotlin.concurrent.thread
 class SyncClient(
     private val onStatus: (String) -> Unit,
     private val onEstimate: (Estimate?) -> Unit, // null: no current sync
+    private val onFlash: (atServerNs: Long, offsetNs: Long) -> Unit,
 ) {
     private val http = OkHttpClient()
     private var socket: WebSocket? = null
     private var worker: Thread? = null
+
+    /** Latest clock offset, or null while not synced. */
+    @Volatile var offsetNs: Long? = null
+        private set
+
+    /** Sends a message if connected. Safe from any thread. */
+    fun send(message: JSONObject) {
+        socket?.send(message.toString())
+    }
 
     fun connect(host: String) {
         close()
@@ -43,7 +53,12 @@ class SyncClient(
 
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val t4 = SystemClock.elapsedRealtimeNanos() // stamp before parsing
-                replies.put(JSONObject(text) to t4)
+                val message = JSONObject(text)
+                if (message.optString("type") == "scheduled") {
+                    offsetNs?.let { onFlash(message.getLong("atNs"), it) }
+                } else {
+                    replies.put(message to t4)
+                }
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) = lost(webSocket, "server closed")
@@ -58,11 +73,13 @@ class SyncClient(
         worker = null
         socket?.cancel()
         socket = null
+        offsetNs = null
     }
 
     private fun lost(webSocket: WebSocket, why: String) {
         if (webSocket !== socket) return
         worker?.interrupt()
+        offsetNs = null
         onEstimate(null)
         onStatus("Disconnected: $why")
     }
@@ -88,12 +105,14 @@ class SyncClient(
                     Thread.sleep(Config.SYNC_GAP_MS)
                 }
                 if (samples.isEmpty()) {
+                    offsetNs = null
                     onEstimate(null)
                     onStatus("No replies from server")
                 } else {
                     val estimate = estimateOffset(samples)
                     val applied = offset?.let { smooth(it, estimate.offsetNs) } ?: estimate.offsetNs
                     offset = applied
+                    offsetNs = applied
                     val result = estimate.copy(offsetNs = applied)
                     onStatus("Synced (${samples.size}/$rounds replies)")
                     onEstimate(result)

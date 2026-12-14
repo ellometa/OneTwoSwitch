@@ -14,3 +14,16 @@ object Config {
     const val WARN_UNCERTAINTY_MS = 10.0
     const val BAD_UNCERTAINTY_MS = 20.0
 }
+
+/** Detector thresholds. All untuned: set them from real traces. */
+object DetectorConfig {
+    const val FLICK_RAD_S = 8.0
+    const val FLICK_REFRACTORY_NS = 500_000_000L
+    const val SWING_RAD_S = 6.0
+    const val SWING_MAX_NS = 500_000_000L // longest wait for the peak
+    const val CLAP_JERK = 2000.0 // m/s^3
+    const val CLAP_REFRACTORY_NS = 300_000_000L
+    const val ZEN_GYRO_FLOOR = 0.03 // rad/s, ignored as noise
+    const val ZEN_ACCEL_FLOOR = 0.15 // m/s^2
+    const val MAX_TRACE_ROWS = 40_000 // about 30 s of both sensors
+}

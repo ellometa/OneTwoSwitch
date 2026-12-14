@@ -1,0 +1,27 @@
+# Node
+node_modules/
+dist/
+*.log
+.env
+
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+.idea/
+*.iml
+captures/
+.cxx/
+
+# OS
+.DS_Store
+
+# Dev traces (raw sensor CSVs are large)
+/docs/traces/
+
+# Local notes, not part of the project
+/CLAUDE.md
+/KICKOFF_PROMPT.md
+.claude/

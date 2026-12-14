@@ -2,6 +2,7 @@
 export const PORT = 8080;
 export const SYNC_KEEP_FRACTION = 0.2; // share of lowest-rtt samples kept
 export const SYNC_WARN_UNCERTAINTY_MS = 10;
+export const FLASH_LEAD_MS = 2000; // step 2 test: how far ahead the flash is scheduled
 
 // Quick Draw
 export const CUE_MIN_MS = 2000;

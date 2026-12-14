@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain ws:// to the laptop. Android cannot express "local addresses only" here,
+     and the server IP is editable, so cleartext is allowed app-wide. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

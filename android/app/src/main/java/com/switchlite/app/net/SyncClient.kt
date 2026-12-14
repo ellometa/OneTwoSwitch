@@ -23,7 +23,7 @@ import kotlin.concurrent.thread
  */
 class SyncClient(
     private val onStatus: (String) -> Unit,
-    private val onEstimate: (Estimate) -> Unit,
+    private val onEstimate: (Estimate?) -> Unit, // null: no current sync
 ) {
     private val http = OkHttpClient()
     private var socket: WebSocket? = null
@@ -63,6 +63,7 @@ class SyncClient(
     private fun lost(webSocket: WebSocket, why: String) {
         if (webSocket !== socket) return
         worker?.interrupt()
+        onEstimate(null)
         onStatus("Disconnected: $why")
     }
 
@@ -87,6 +88,7 @@ class SyncClient(
                     Thread.sleep(Config.SYNC_GAP_MS)
                 }
                 if (samples.isEmpty()) {
+                    onEstimate(null)
                     onStatus("No replies from server")
                 } else {
                     val estimate = estimateOffset(samples)

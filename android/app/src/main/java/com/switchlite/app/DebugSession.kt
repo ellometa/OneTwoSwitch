@@ -19,7 +19,7 @@ import java.util.concurrent.locks.LockSupport
 import kotlin.concurrent.thread
 
 /** The step 2 and 3 test tools: scheduled flash, live flicks and trace recording. */
-class DebugSession(context: Context, private val sync: () -> SyncClient) {
+class DebugSession(context: Context, private val sync: () -> SyncClient, private val runner: GameRunner) {
     var flashing by mutableStateOf(false)
         private set
     var gyro by mutableStateOf(0.0)
@@ -72,6 +72,7 @@ class DebugSession(context: Context, private val sync: () -> SyncClient) {
     @Synchronized
     private fun onSample(type: Int, tNs: Long, x: Float, y: Float, z: Float) {
         val isGyro = type == Sensor.TYPE_GYROSCOPE
+        runner.onSample(isGyro, tNs, x, y, z)
         if (recording && trace.length() < DetectorConfig.MAX_TRACE_ROWS) {
             trace.put(JSONArray().put(if (isGyro) "gyro" else "linear").put(tNs).put(x.toDouble()).put(y.toDouble()).put(z.toDouble()))
         }

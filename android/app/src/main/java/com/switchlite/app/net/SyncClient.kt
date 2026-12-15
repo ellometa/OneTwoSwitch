@@ -24,7 +24,7 @@ import kotlin.concurrent.thread
 class SyncClient(
     private val onStatus: (String) -> Unit,
     private val onEstimate: (Estimate?) -> Unit, // null: no current sync
-    private val onFlash: (atServerNs: Long, offsetNs: Long) -> Unit,
+    private val onMessage: (JSONObject) -> Unit, // everything except sync replies
 ) {
     private val http = OkHttpClient()
     private var socket: WebSocket? = null
@@ -47,6 +47,7 @@ class SyncClient(
         socket = http.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 if (webSocket !== socket) return
+                webSocket.send("""{"type":"hello","role":"phone"}""")
                 onStatus("Syncing…")
                 worker = thread(name = "timesync") { syncLoop(webSocket, replies) }
             }
@@ -54,11 +55,7 @@ class SyncClient(
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val t4 = SystemClock.elapsedRealtimeNanos() // stamp before parsing
                 val message = JSONObject(text)
-                if (message.optString("type") == "scheduled") {
-                    offsetNs?.let { onFlash(message.getLong("atNs"), it) }
-                } else {
-                    replies.put(message to t4)
-                }
+                if (message.optString("type") == "pong") replies.put(message to t4) else onMessage(message)
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) = lost(webSocket, "server closed")

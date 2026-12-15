@@ -12,6 +12,7 @@ import com.switchlite.app.net.SyncClient
 import com.switchlite.app.net.WifiBinding
 import com.switchlite.app.timesync.Estimate
 import com.switchlite.app.ui.ConnectScreen
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
     private var status by mutableStateOf("Not connected")
@@ -19,11 +20,25 @@ class MainActivity : ComponentActivity() {
     private var wifiBound by mutableStateOf(false)
 
     private lateinit var wifi: WifiBinding
+    private var phoneView by mutableStateOf<PhoneView?>(null)
+
     private val sync: SyncClient = SyncClient(
         onStatus = { status = it },
-        onEstimate = { estimate = it },
-        onFlash = { at, offset -> debug.flash(at, offset) },
+        onEstimate = {
+            estimate = it
+            if (it == null) {
+                phoneView = null
+                runner.stop()
+            }
+        },
+        onMessage = ::onServerMessage,
     )
+    private val runner = GameRunner(offsetNs = { sync.offsetNs }) { game, kind, round, phoneNs, serverNs, value ->
+        sync.send(
+            JSONObject().put("type", "input").put("game", game).put("kind", kind).put("round", round)
+                .put("phoneTimeNs", phoneNs).put("serverTimeNs", serverNs).apply { value?.let { put("value", it) } },
+        )
+    }
     private lateinit var debug: DebugSession
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,17 +46,28 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         wifi = WifiBinding(this) { wifiBound = it }
         wifi.start()
-        debug = DebugSession(this) { sync }
+        debug = DebugSession(this, { sync }, runner)
         if (Build.VERSION.SDK_INT >= 37) requestPermissions(arrayOf("android.permission.ACCESS_LOCAL_NETWORK"), 0)
 
         val prefs = getPreferences(MODE_PRIVATE)
         val savedIp = prefs.getString("ip", Config.DEFAULT_SERVER_IP)!!
         setContent {
-            ConnectScreen(savedIp, status, wifiBound, estimate, debug) { ip ->
+            ConnectScreen(savedIp, status, wifiBound, estimate, debug, phoneView, onReady = { sync.send(JSONObject().put("type", "ready")) }) { ip ->
                 prefs.edit().putString("ip", ip).apply()
                 estimate = null
                 sync.connect(ip)
             }
+        }
+    }
+
+    private fun onServerMessage(m: JSONObject) {
+        when (m.optString("type")) {
+            "scheduled" -> sync.offsetNs?.let { debug.flash(m.getLong("atNs"), it) }
+            "phone" -> PhoneView.parse(m).let {
+                phoneView = it
+                runner.onPhone(it)
+            }
+            "full" -> status = "Both player seats are taken"
         }
     }
 

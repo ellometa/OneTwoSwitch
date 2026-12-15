@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.switchlite.app.Config
 import com.switchlite.app.DebugSession
+import com.switchlite.app.PhoneView
 import com.switchlite.app.timesync.Estimate
 
 @Composable
@@ -36,6 +37,8 @@ fun ConnectScreen(
     wifiBound: Boolean,
     estimate: Estimate?,
     debug: DebugSession,
+    phoneView: PhoneView?,
+    onReady: () -> Unit,
     onConnect: (String) -> Unit,
 ) {
     var ip by rememberSaveable { mutableStateOf(savedIp) }
@@ -48,6 +51,7 @@ fun ConnectScreen(
                 OutlinedTextField(ip, { ip = it }, label = { Text("Server IP") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Button(onClick = { onConnect(ip.trim()) }, modifier = Modifier.fillMaxWidth()) { Text("Connect") }
                 Text(status)
+                if (phoneView != null) PlayPanel(phoneView, onReady)
                 Text("Wi-Fi bound: ${if (wifiBound) "yes" else "no"}")
                 if (estimate != null) SyncStats(estimate)
                 Text("Gyro: %.1f rad/s at %.0f Hz".format(debug.gyro, debug.rateHz))
@@ -79,4 +83,21 @@ private fun SyncStats(e: Estimate) {
     Text("Offset: %.3f ms".format(e.offsetNs / 1e6))
     Text("Best round trip: %.2f ms".format(e.bestRttNs / 1e6))
     Text("Jitter: %.2f ms".format(e.jitterNs / 1e6))
+}
+
+// Placeholder colours, same as the lobby page.
+private val PLAYER_COLORS = listOf(Color(0xFF3B82F6), Color(0xFFF59E0B))
+
+@Composable
+private fun PlayPanel(v: PhoneView, onReady: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().background(PLAYER_COLORS[(v.player - 1).coerceIn(0, 1)]).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Player ${v.player}", color = Color.White, fontSize = 20.sp)
+        Text(v.text, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+        v.sub?.let { Text(it, color = Color.White, fontSize = 18.sp) }
+        if (v.mode == "ready" && !v.ready) Button(onClick = onReady) { Text("Ready", fontSize = 28.sp) }
+    }
 }

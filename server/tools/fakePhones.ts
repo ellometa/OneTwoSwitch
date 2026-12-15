@@ -130,7 +130,8 @@ class FakePhone {
   }
 }
 
-const phones = [new FakePhone("Fake A", 220, 0.5), new FakePhone("Fake B", 270, 0.8)];
+const specs: [string, number, number][] = [["Fake A", 220, 0.5], ["Fake B", 270, 0.8], ["Fake C", 245, 0.65]];
+const phones = specs.slice(0, Number(process.env.PHONES ?? 2)).map(([n, r, m]) => new FakePhone(n, r, m)); // PHONES=3 for round-robin
 
 // DROP=<seconds>: cut phone A's connection that long after the first round starts
 if (process.env.DROP) {
@@ -148,12 +149,13 @@ const lobby = new WebSocket(URL);
 let picked = false;
 let started = false;
 let last = "";
+let lastMatch = "";
 lobby.onopen = () => lobby.send(JSON.stringify({ type: "hello", role: "lobby" }));
 lobby.onmessage = (e) => {
   const m = JSON.parse(e.data) as ServerMessage;
   if (m.type !== "state") return;
   snapshot = m.snapshot;
-  const line = `${snapshot.phase.padEnd(9)} ${snapshot.headline}${snapshot.sub ? `  (${snapshot.sub})` : ""}  [${snapshot.scores.join(" - ")}]`;
+  const line = `${snapshot.phase.padEnd(9)} [${snapshot.pair.join("v")}] ${snapshot.headline}${snapshot.sub ? `  (${snapshot.sub})` : ""}  [${snapshot.scores.join(" - ")}]`;
   if (snapshot.phase === "round" && snapshot.zen) return; // too chatty
   if (line !== last) console.log(line);
   last = line;
@@ -166,8 +168,14 @@ lobby.onmessage = (e) => {
     lobby.send(JSON.stringify({ type: "command", cmd: "pick", game }));
   }
   if (snapshot.phase === "match" && picked) {
-    console.log("match finished");
-    process.exit(0);
+    if (snapshot.series.done) {
+      console.log("match finished");
+      process.exit(0);
+    }
+    if (snapshot.headline !== lastMatch) { // round-robin: move on to the next pair
+      lastMatch = snapshot.headline;
+      setTimeout(() => lobby.send(JSON.stringify({ type: "command", cmd: "continue" })), 500);
+    }
   }
 };
 setTimeout(() => {

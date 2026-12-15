@@ -1,7 +1,7 @@
 // Source of truth for messages. Mirrored by hand in the Kotlin app (net/SyncClient.kt, GameRunner.kt).
 // All times are integer nanoseconds on a monotonic clock. Server time counts from
 // server start, so it stays well inside JSON's exact-integer range.
-import type { Player } from "./games/types.ts";
+import type { Player, Seat } from "./games/types.ts";
 
 export type Game = "quickDraw" | "samurai" | "zen";
 export type Phase = "menu" | "ready" | "countdown" | "round" | "result" | "match";
@@ -22,7 +22,7 @@ export type CommandMessage =
 
 export type ClientMessage =
   | { type: "ping"; id: number; t1: number }
-  | { type: "hello"; role: "phone" | "lobby"; player?: Player } // player: seat to take back after a reconnect
+  | { type: "hello"; role: "phone" | "lobby"; player?: Seat } // player: seat to take back after a reconnect
   | { type: "ready" }
   | CommandMessage
   | {
@@ -61,12 +61,15 @@ export interface LobbySnapshot {
   headline: string;
   sub: string;
   scoreUnit: "wins" | "points";
-  scores: [number, number];
-  players: [PlayerView, PlayerView];
+  scores: [number, number]; // for the pair, left then right
+  players: PlayerView[]; // by seat: index 0 is seat 1
+  pair: [Seat, Seat]; // who plays now, left then right
+  watching: Seat[]; // connected seats sitting this one out
+  series: { index: number; total: number; done: boolean }; // round-robin progress; done = final screen
   cueAtNs?: number; // Quick Draw: server time to play the beep
   countdownEndNs?: number;
   zen?: { live: [number, number]; endNs: number; calmScale: number };
-  attacker?: Player;
+  attacker?: Seat;
   speakerDelayMs: number;
   warnings: string[];
 }
@@ -75,8 +78,8 @@ export interface PlayerView { connected: boolean; ready: boolean; sync?: SyncInf
 /** What one phone shows and does. */
 export interface PhoneView {
   type: "phone";
-  mode: Phase;
-  player: Player;
+  mode: Phase | "watch"; // watch: this phone sits this game out
+  player: Seat;
   text: string;
   sub?: string;
   ready?: boolean;
@@ -90,8 +93,8 @@ export interface PhoneView {
 export type ServerMessage =
   | { type: "pong"; id: number; t1: number; t2: number; t3: number }
   | { type: "scheduled"; action: "flash"; atNs: number }
-  | { type: "assigned"; player: Player }
+  | { type: "assigned"; player: Seat }
   | { type: "full" }
   | { type: "state"; snapshot: LobbySnapshot }
-  | { type: "replay"; player: Player; round: number; cueMs: number | null; coneDeg: number; samples: number[][]; events: ReplayEvent[] } // to lobbies
+  | { type: "replay"; player: Seat; round: number; cueMs: number | null; coneDeg: number; samples: number[][]; events: ReplayEvent[] } // to lobbies
   | PhoneView;

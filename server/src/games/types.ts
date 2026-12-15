@@ -1,4 +1,7 @@
+/** A slot inside one game: who is on the left (1) and who on the right (2). Game modules only know slots. */
 export type Player = 1 | 2;
+/** A phone's fixed seat and colour. With 3 phones, two seats play at a time. */
+export type Seat = 1 | 2 | 3;
 
 /** A detected event, already in server time. */
 export interface InputEvent { player: Player; kind: string; timeNs: number; value?: number }

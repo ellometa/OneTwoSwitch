@@ -1,5 +1,5 @@
 import { CONE_HALF_ANGLE_DEG } from "./games/config.ts";
-import type { Player } from "./games/types.ts";
+import type { Seat } from "./games/types.ts";
 import type { ClientMessage, ServerMessage, SyncInfo } from "./protocol.ts";
 import type { Referee } from "./referee.ts";
 import { pong, serverNowNs } from "./timesync.ts";
@@ -8,7 +8,7 @@ export interface Conn {
   from: string;
   send(m: ServerMessage): void;
   role?: "phone" | "lobby";
-  player?: Player;
+  player?: Seat;
   device?: string;
   close?(): void; // drops the socket
 }
@@ -20,10 +20,10 @@ const INPUT_KINDS = new Set(["flick", "swing", "clap", "motion", "final"]);
 /** Knows who is connected, passes messages to the referee and pushes changes to screens. */
 export class Hub {
   private lobbies = new Set<Conn>();
-  private phones: [Conn?, Conn?] = [];
+  private phones: (Conn | undefined)[] = [undefined, undefined, undefined]; // by seat
   private lastLobby = "";
-  private lastPhone = ["", ""];
-  private lastSync: [SyncInfo?, SyncInfo?] = [];
+  private lastPhone = ["", "", ""];
+  private lastSync: (SyncInfo | undefined)[] = [];
 
   constructor(private referee: Referee, private log: (line: string) => void = console.log) {}
 
@@ -41,20 +41,21 @@ export class Hub {
           this.lastLobby = ""; // everyone gets a fresh copy, harmless
         } else if (msg.role === "phone") {
           // A phone coming back asks for its old seat. The old socket may not have timed out yet: replace it.
-          const want = msg.player === 1 || msg.player === 2 ? msg.player - 1 : undefined;
+          const want = msg.player === 1 || msg.player === 2 || msg.player === 3 ? msg.player - 1 : undefined;
           if (want !== undefined) {
             const old = this.phones[want];
             this.phones[want] = undefined;
             old?.close?.();
           }
-          const slot = want ?? (this.phones[0] ? (this.phones[1] ? undefined : 1) : 0);
+          const free = this.phones.findIndex((p) => !p);
+          const slot = want ?? (free < 0 ? undefined : free);
           if (slot === undefined) {
             conn.send({ type: "full" });
-            this.log(`rejected ${conn.from}: both seats taken`);
+            this.log(`rejected ${conn.from}: all seats taken`);
             break;
           }
           conn.role = "phone";
-          conn.player = (slot + 1) as Player;
+          conn.player = (slot + 1) as Seat;
           this.phones[slot] = conn;
           this.referee.setConnected(conn.player, true);
           this.lastPhone[slot] = "";
@@ -140,7 +141,7 @@ export class Hub {
       const message = { type: "state", snapshot: JSON.parse(snapshot) } as const;
       for (const l of this.lobbies) l.send(message);
     }
-    for (const p of [1, 2] as const) {
+    for (const p of [1, 2, 3] as const) {
       const conn = this.phones[p - 1];
       if (!conn) continue;
       const view = this.referee.phoneView(p);

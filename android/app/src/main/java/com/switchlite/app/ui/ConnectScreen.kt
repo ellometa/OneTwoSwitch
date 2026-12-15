@@ -94,12 +94,12 @@ private fun SyncStats(e: Estimate) {
 }
 
 // Placeholder colours, same as the lobby page.
-private val PLAYER_COLORS = listOf(Color(0xFF3B82F6), Color(0xFFF59E0B))
+private val PLAYER_COLORS = listOf(Color(0xFF3B82F6), Color(0xFFF59E0B), Color(0xFFA855F7))
 
 @Composable
 private fun PlayPanel(v: PhoneView, onReady: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().background(PLAYER_COLORS[(v.player - 1).coerceIn(0, 1)]).padding(24.dp),
+        Modifier.fillMaxWidth().background(PLAYER_COLORS[(v.player - 1).coerceIn(0, 2)]).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

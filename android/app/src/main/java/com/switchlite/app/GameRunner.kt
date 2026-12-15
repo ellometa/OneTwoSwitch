@@ -99,14 +99,16 @@ class GameRunner(
 
     /** A volume button press fires in Quick Draw, like a flick. [tNs] is on the elapsedRealtimeNanos clock. */
     @Synchronized
-    fun onButton(tNs: Long) {
-        val r = round ?: return
-        val offset = offsetNs() ?: return
+    fun onButton(tNs: Long): Boolean { // true when the press counted as a shot
+        val r = round ?: return false
+        val offset = offsetNs() ?: return false
         if (r.game == "quickDraw") {
             val deg = elevation.takeUnless { it.isNaN() }
             events += ReplayEvent("button", (tNs + offset - r.startNs) / 1e6, deg)
             emit(r.game, "flick", r.roundId, tNs, tNs + offset, deg)
+            return true
         }
+        return false
     }
 
     @Synchronized

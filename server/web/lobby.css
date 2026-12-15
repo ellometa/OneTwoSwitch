@@ -5,6 +5,7 @@
   --muted: #8b90a0;
   --p1: #3b82f6;
   --p2: #f59e0b;
+  --p3: #a855f7;
   --warn: #ef4444;
   --good: #22c55e;
   --font: system-ui, sans-serif;
@@ -30,6 +31,8 @@ body.zen .meter { visibility: visible; }
 #count { font-size: 160px; font-weight: 700; margin: 0; }
 body.win1 #headline { color: var(--p1); }
 body.win2 #headline { color: var(--p2); }
+body.win3 #headline { color: var(--p3); }
+#series, #watch { font-size: 24px; color: var(--muted); margin: 8px 0 0; }
 footer { padding: 12px 24px; color: var(--muted); font-size: 16px; }
 #buttons { display: flex; flex-wrap: wrap; gap: 12px; padding: 0 24px 8px; }
 #buttons button { font: inherit; font-size: 24px; padding: 14px 22px; background: #3b4252; color: var(--text); border: 0; border-radius: 6px; cursor: pointer; }

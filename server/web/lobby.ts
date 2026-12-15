@@ -84,21 +84,26 @@ function render(s: LobbySnapshot) {
   lastCue = s.cueAtNs;
   document.body.className = [
     s.zen ? "zen" : "",
-    s.phase === "match" ? `win${s.headline.includes("Player 1") ? 1 : 2}` : "",
+    s.phase === "match" ? `win${/Player (\d)/.exec(s.headline)?.[1] ?? ""}` : "",
     document.body.classList.contains("flash") ? "flash" : "",
   ].join(" ");
   $("title").textContent = s.game ? `${s.title}${s.phase === "menu" ? "" : s.scoreUnit === "wins" ? " · best of 3" : ""}` : s.title;
   $("headline").textContent = s.headline;
   $("sub").textContent = s.sub;
   for (const i of [0, 1]) {
-    const n = i + 1;
-    const p = s.players[i];
+    const n = i + 1; // left or right side of the screen
+    const seat = s.pair[i]; // which phone is playing there
+    const p = s.players[seat - 1];
+    $(`p${n}`).style.setProperty("--c", `var(--p${seat})`);
+    $(`name${n}`).textContent = `Player ${seat}`;
     $(`score${n}`).textContent = s.game ? String(s.scores[i]) : "";
     $(`chip${n}`).textContent = !p.connected ? "not connected" : p.ready ? "READY" : "connected";
     $(`chip${n}`).className = "chip" + (p.connected && p.ready ? " ok" : "");
     const calm = s.zen ? Math.max(0, 1 - s.zen.live[i] / s.zen.calmScale) : 1;
     ($(`meter${n}`).firstElementChild as HTMLElement).style.width = `${calm * 100}%`;
   }
+  $("watch").textContent = s.watching.length ? `Watching: ${s.watching.map((w) => `Player ${w}`).join(", ")}` : "";
+  $("series").textContent = s.series.total > 1 && s.game ? `Round-robin: match ${Math.min(s.series.index + 1, s.series.total)} of ${s.series.total}` : "";
   $("warn").textContent = s.warnings.join("   ");
   if (s.phase !== "result") stopReplay();
   renderDiag(s);
@@ -210,6 +215,7 @@ function onReplay(m: Replay & { type: string }) {
   replayTimer = window.setTimeout(startReplay, replays.length >= 2 ? 100 : 1200); // wait a moment for the other phone
 }
 
+const seatOf = (side: number) => snap?.pair[side - 1] ?? side; // which phone plays on the left (1) or right (2)
 const inCone = (deg: number, cone: number) => Math.abs(deg) <= cone;
 
 function startReplay() {
@@ -222,7 +228,7 @@ function startReplay() {
   window1 = Math.min(window0 + 4500, Math.max(last + 600, window0 + 1500));
   for (const n of [1, 2]) {
     $(`view${n}`).hidden = false;
-    const mine = replays.find((r) => r.player === n);
+    const mine = replays.find((r) => r.player === seatOf(n));
     $(`info${n}`).textContent = mine?.events.length
       ? mine.events
           .map((e) => {
@@ -268,8 +274,8 @@ function drawReplay() {
 function drawPhone(n: number, t: number, label: string) {
   const cv = $(`view${n}`) as HTMLCanvasElement;
   const g = cv.getContext("2d")!;
-  const color = css(`--p${n}`);
-  const mine = replays.find((r) => r.player === n);
+  const color = css(`--p${seatOf(n)}`);
+  const mine = replays.find((r) => r.player === seatOf(n));
   g.clearRect(0, 0, cv.width, cv.height);
   if (!mine) return;
   const dir = n === 1 ? 1 : -1; // the players face each other: P1 aims right, P2 aims left
@@ -378,10 +384,10 @@ function drawTimeline(t: number, label: string) {
   }
   g.font = "18px system-ui";
   for (const n of [1, 2]) {
-    const r = replays.find((q) => q.player === n);
+    const r = replays.find((q) => q.player === seatOf(n));
     if (!r) continue;
-    g.strokeStyle = css(`--p${n}`);
-    g.fillStyle = css(`--p${n}`);
+    g.strokeStyle = css(`--p${seatOf(n)}`);
+    g.fillStyle = css(`--p${seatOf(n)}`);
     g.lineWidth = 3;
     g.beginPath();
     let started = false;

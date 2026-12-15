@@ -42,6 +42,16 @@ describe("seats", () => {
   });
 });
 
+describe("three seats", () => {
+  it("seats three phones and turns a fourth away", () => {
+    const { hub, conn } = setup();
+    const phones = [conn("a"), conn("b"), conn("c"), conn("d")];
+    for (const p of phones) hub.onMessage(p.c, { type: "hello", role: "phone" }, 0);
+    expect(phones.slice(0, 3).map((p) => p.sent[0])).toEqual([1, 2, 3].map((player) => ({ type: "assigned", player })));
+    expect(phones[3].sent[0]).toEqual({ type: "full" });
+  });
+});
+
 describe("replay", () => {
   it("passes a phone's motion to lobbies, and rejects junk or another round's data", () => {
     const { hub, conn } = setup();

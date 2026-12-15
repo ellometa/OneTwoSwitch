@@ -3,6 +3,8 @@ package com.switchlite.app
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.os.Vibrator
+import android.os.VibrationEffect
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -52,6 +54,7 @@ class MainActivity : ComponentActivity() {
     private var updateText by mutableStateOf<String?>(null)
     private val updater = Updater(this) { updateText = it }
     private var host = ""
+    private val vibrator by lazy { getSystemService(Vibrator::class.java) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,7 +84,7 @@ class MainActivity : ComponentActivity() {
                 phoneView = it
                 runner.onPhone(it)
             }
-            "full" -> status = "Both player seats are taken"
+            "full" -> status = "All three seats are taken"
         }
     }
 
@@ -91,7 +94,9 @@ class MainActivity : ComponentActivity() {
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             // Key times use the uptime clock; shift them onto the elapsedRealtime clock the offset belongs to.
             val shift = SystemClock.elapsedRealtimeNanos() - SystemClock.uptimeMillis() * 1_000_000L
-            runner.onButton(event.eventTime * 1_000_000L + shift)
+            if (runner.onButton(event.eventTime * 1_000_000L + shift)) {
+                vibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)) // a click so the player feels the shot register
+            }
         }
         return true
     }

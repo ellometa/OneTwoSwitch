@@ -46,7 +46,12 @@ export type ClientMessage =
       round: number; // the roundId from the phone message
       value?: number;
     }
+  // Quick Draw motion replay, sent once when the round ends. t is ms from the round start, in server time.
+  // elevationDeg: which way the top edge points, -90 hanging straight down, 0 level, 90 straight up.
+  | { type: "replay"; round: number; samples: [t: number, spinRadS: number, elevationDeg: number][]; events: ReplayEvent[] }
   | { type: "trace"; rows: [sensor: string, phoneTimeNs: number, x: number, y: number, z: number][] };
+
+export interface ReplayEvent { kind: "flick" | "button"; t: number; deg?: number } // deg: barrel above level at the press
 
 /** What the big screen shows. */
 export interface LobbySnapshot {
@@ -88,4 +93,5 @@ export type ServerMessage =
   | { type: "assigned"; player: Player }
   | { type: "full" }
   | { type: "state"; snapshot: LobbySnapshot }
+  | { type: "replay"; player: Player; round: number; cueMs: number | null; coneDeg: number; samples: number[][]; events: ReplayEvent[] } // to lobbies
   | PhoneView;

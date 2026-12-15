@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { QUICKDRAW_RESULT_MS as RESULT } from "../src/games/config.ts";
 import { Referee } from "../src/referee.ts";
 import { MS, type Player } from "../src/games/types.ts";
 import type { Game } from "../src/protocol.ts";
@@ -42,11 +43,11 @@ describe("Quick Draw match", () => {
     const t = rig("quickDraw");
     playRound(t, 1);
     expect(t.r.snapshot().headline).toBe("Player 1 wins the round");
-    t.advance(5000);
+    t.advance(RESULT);
     expect(t.r.currentPhase()).toBe("ready");
     expect(t.r.snapshot().headline).toBe("Quick Draw: round 2");
     playRound(t, 1);
-    t.advance(5000);
+    t.advance(RESULT);
     expect(t.r.currentPhase()).toBe("match");
     expect(t.r.snapshot().headline).toBe("Player 1 wins Quick Draw!");
     expect(t.r.phoneView(2).text).toBe("You lose");
@@ -55,9 +56,9 @@ describe("Quick Draw match", () => {
   it("a split series goes to a third round", () => {
     const t = rig("quickDraw");
     playRound(t, 1);
-    t.advance(5000);
+    t.advance(RESULT);
     playRound(t, 2);
-    t.advance(5000);
+    t.advance(RESULT);
     expect(t.r.currentPhase()).toBe("ready");
     expect(t.r.snapshot().scores).toEqual([1, 1]);
   });
@@ -68,7 +69,7 @@ describe("Quick Draw match", () => {
     t.r.input(2, { kind: "flick", timeNs: t.at(start, 1000) });
     t.advance(10);
     expect(t.r.snapshot().headline).toBe("False start: Player 2");
-    t.advance(2000);
+    t.advance(RESULT);
     expect(t.r.currentPhase()).toBe("ready");
     expect(t.r.snapshot().headline).toBe("Quick Draw: round 1");
     expect(t.r.snapshot().scores).toEqual([0, 0]);
@@ -105,7 +106,7 @@ describe("Quick Draw match", () => {
   it("after a drop and return: scores stay, both must tap Ready, the round starts over", () => {
     const t = rig("quickDraw");
     playRound(t, 1);
-    t.advance(5000); // round 2 ready
+    t.advance(RESULT); // round 2 ready
     t.r.ready(1);
     t.r.setConnected(2, false); // P2 drops while P1 has already tapped
     t.r.setConnected(2, true);

@@ -34,6 +34,38 @@ class GameRunnerTest {
     }
 
     @Test
+    fun quickDrawRoundSendsItsMotionOnceWhenItEnds() {
+        var replays = 0
+        var rows = listOf<DoubleArray>()
+        var events = listOf<ReplayEvent>()
+        val r = GameRunner({ 1000 * ms }, onReplay = { _, s, e -> replays++; rows = s; events = e }) { _, _, _, _, _, _, -> }
+        r.onPhone(round("quickDraw").copy(startNs = 1000 * ms))
+        r.onGravity(0f, -9.8f, 0f) // hanging straight down
+        r.onSample(true, 0, 0f, 0f, 0f)
+        r.onSample(true, 5 * ms, 0f, 0f, 0f) // under 9.5 ms after the last row: skipped
+        r.onGravity(0f, 0f, 9.8f) // level
+        r.onSample(true, 12 * ms, 12f, 0f, 0f) // a flick
+        r.onButton(20 * ms)
+        r.onPhone(round("quickDraw").copy(mode = "result"))
+        r.onPhone(round("quickDraw").copy(mode = "result")) // sent only once
+        assertEquals(1, replays)
+        assertEquals(2, rows.size)
+        assertEquals(-90.0, rows[0][2], 0.01)
+        assertEquals(12.0, rows[1][0], 0.001) // ms from the round start, server time
+        assertEquals(12.0, rows[1][1], 0.001) // spin speed
+        assertEquals(listOf("flick" to 12.0, "button" to 20.0), events.map { it.kind to it.tMs })
+        assertEquals(0.0, events[1].deg!!, 0.01)
+    }
+
+    @Test
+    fun shotsCarryTheBarrelAngle() {
+        runner.onPhone(round("quickDraw").copy(startNs = 1000 * ms))
+        runner.onGravity(0f, 9.8f * 0.5f, 9.8f * 0.866f) // top edge 30 degrees above level
+        runner.onButton(9 * ms)
+        assertEquals(listOf("quickDraw flick r7 phone=9 server=1009 v=30.0"), sent)
+    }
+
+    @Test
     fun samuraiAttackerSwingsAndDefenderClaps() {
         runner.onPhone(round("samurai", "attacker"))
         runner.onSample(false, 0, 0f, 0f, 0f)

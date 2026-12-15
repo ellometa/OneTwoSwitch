@@ -1,5 +1,5 @@
 // All TUNABLE server numbers live here.
-export const PORT = 8080;
+export const PORT = Number(process.env.PORT ?? 8080);
 export const SYNC_KEEP_FRACTION = 0.2; // share of lowest-rtt samples kept
 export const SYNC_WARN_UNCERTAINTY_MS = 10;
 export const FLASH_LEAD_MS = 2000; // step 2 test: how far ahead the flash is scheduled
@@ -8,6 +8,9 @@ export const FLASH_LEAD_MS = 2000; // step 2 test: how far ahead the flash is sc
 export const CUE_MIN_MS = 2000;
 export const CUE_MAX_MS = 5000;
 export const MIN_REACTION_MS = 80; // faster than this is a false start
+// Quick Draw: the barrel (top edge) must be within this many degrees of level when the shot is fired.
+// Rest is hanging straight down. Widen it if players find it too hard.
+export const CONE_HALF_ANGLE_DEG = 22.5;
 export const TIE_WINDOW_MS = 5;
 export const FLICK_TIMEOUT_MS = 3000; // TODO(open): nobody fires, replay the round
 
@@ -31,6 +34,7 @@ export const HEARTBEAT_SILENCE_MS = 2000;
 // Match flow
 export const COUNTDOWN_MS = 3000;
 export const RESULT_MS = 5000;
+export const QUICKDRAW_RESULT_MS = 10000; // longer: the lobby replays both phones' motion
 export const REPLAY_MS = 2000;
 export const WINS_NEEDED = 2; // best of 3
 export const SPEAKER_DELAY_STEP_MS = 5;

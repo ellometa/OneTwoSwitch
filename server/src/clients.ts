@@ -1,3 +1,4 @@
+import { CONE_HALF_ANGLE_DEG } from "./games/config.ts";
 import type { Player } from "./games/types.ts";
 import type { ClientMessage, ServerMessage, SyncInfo } from "./protocol.ts";
 import type { Referee } from "./referee.ts";
@@ -85,6 +86,18 @@ export class Hub {
       case "sensorCheck":
         this.log(`sensors ${who()}: event age ${ms(msg.deltaNs)} ms, ${msg.rateHz.toFixed(0)} Hz`);
         break;
+      case "replay": {
+        const good = (a: unknown, n: number, max: number) => Array.isArray(a) && a.length <= max && a.every((r) => Array.isArray(r) && r.length === n && r.every(isNum));
+        const events = Array.isArray(msg.events) ? msg.events : [];
+        const ok = conn.player && msg.round === this.referee.roundId() && good(msg.samples, 3, 3000) && events.length <= 20 &&
+          events.every((e) => (e.kind === "flick" || e.kind === "button") && isNum(e.t) && (e.deg === undefined || isNum(e.deg)));
+        this.log(`replay P${conn.player ?? "?"} round ${msg.round}: ${Array.isArray(msg.samples) ? msg.samples.length : "?"} samples, ${events.length} events${ok ? "" : " (rejected)"}`);
+        if (ok) {
+          const out = { type: "replay", player: conn.player!, round: msg.round, cueMs: this.referee.lastCueMs(), coneDeg: CONE_HALF_ANGLE_DEG, samples: msg.samples, events } as const;
+          for (const l of this.lobbies) l.send(out);
+        }
+        break;
+      }
       case "input": {
         const sync = conn.player ? this.lastSync[conn.player - 1] : undefined;
         const ok = conn.player && INPUT_KINDS.has(msg.kind) && isNum(msg.phoneTimeNs) && isNum(msg.serverTimeNs) &&

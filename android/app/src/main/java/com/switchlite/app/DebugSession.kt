@@ -9,6 +9,8 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.switchlite.app.calibration.Calibration
+import com.switchlite.app.calibration.Calibrator
 import com.switchlite.app.detectors.FlickDetector
 import com.switchlite.app.detectors.magnitude
 import com.switchlite.app.net.SyncClient
@@ -38,6 +40,39 @@ class DebugSession(context: Context, private val sync: () -> SyncClient, private
     private var windowCount = 0
     private var windowPeak = 0.0
     private val sampler = SensorSampler(context, ::onSample)
+
+    var calibrationText by mutableStateOf("Not calibrated. Level is taken from gravity as is.")
+        private set
+    private val prefs = context.getSharedPreferences("calibration", Context.MODE_PRIVATE)
+
+    init {
+        if (prefs.contains("levelX")) {
+            runner.calibration = Calibration(
+                prefs.getFloat("levelX", 0f).toDouble(), prefs.getFloat("levelY", 0f).toDouble(),
+                DoubleArray(3) { prefs.getFloat("bias$it", 0f).toDouble() },
+            )
+            calibrationText = prefs.getString("text", "") ?: ""
+        }
+    }
+
+    /** Phone lying flat, screen up, still: measures level and gyro rest for 1.5 s. */
+    fun calibrate() {
+        if (runner.calibrator != null) return
+        val c = Calibrator()
+        runner.calibrator = c
+        calibrationText = "Calibrating… keep it still, screen up, on a table."
+        thread(name = "calibrate") {
+            Thread.sleep(1500)
+            runner.calibrator = null
+            val (result, text) = c.finish()
+            if (result != null) {
+                runner.calibration = result
+                prefs.edit().putFloat("levelX", result.levelX.toFloat()).putFloat("levelY", result.levelY.toFloat())
+                    .apply { result.gyroBias.forEachIndexed { i, v -> putFloat("bias$i", v.toFloat()) } }.putString("text", text).apply()
+            }
+            calibrationText = text
+        }
+    }
 
     fun start() = sampler.start()
 
@@ -71,6 +106,7 @@ class DebugSession(context: Context, private val sync: () -> SyncClient, private
 
     @Synchronized
     private fun onSample(type: Int, tNs: Long, x: Float, y: Float, z: Float) {
+        if (type == Sensor.TYPE_GRAVITY) return runner.onGravity(x, y, z)
         val isGyro = type == Sensor.TYPE_GYROSCOPE
         runner.onSample(isGyro, tNs, x, y, z)
         if (recording && trace.length() < DetectorConfig.MAX_TRACE_ROWS) {

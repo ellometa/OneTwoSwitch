@@ -36,6 +36,40 @@ describe("Quick Draw", () => {
   });
 });
 
+describe("Quick Draw cone", () => {
+  const shoot = (shots: [1 | 2, number, number | undefined][]) => {
+    const g = start(new QuickDraw());
+    for (const [player, ms, deg] of shots) g.onInput({ player, kind: "flick", timeNs: (HEARD + ms) * MS, value: deg });
+    g.onTick(20_000 * MS);
+    return g.result();
+  };
+  it("a shot within 22.5 degrees of level hits, at the edge too", () => {
+    expect(shoot([[1, 200, 22.5], [2, 250, -10]])).toMatchObject({ winner: 1 });
+  });
+  it("a miss cannot win even when faster, and is shown in the detail", () => {
+    expect(shoot([[1, 150, 40], [2, 300, 5]])).toMatchObject({ winner: 2, detail: { p1Miss: 1, p1Deg: 40, p2Deg: 5 } });
+  });
+  it("a miss when the other never fires waits, then it is a draw", () => {
+    expect(shoot([[1, 150, -50]])).toMatchObject({ type: "replay", reason: "nobody hit" });
+  });
+  it("both missing is a draw straight away", () => {
+    const g = start(new QuickDraw());
+    g.onInput({ player: 1, kind: "flick", timeNs: (HEARD + 200) * MS, value: 60 });
+    g.onInput({ player: 2, kind: "flick", timeNs: (HEARD + 210) * MS, value: -70 });
+    g.onTick((HEARD + 211) * MS);
+    expect(g.result()).toMatchObject({ reason: "nobody hit" });
+  });
+  it("without angle data the shot counts", () => {
+    expect(shoot([[1, 200, undefined]])).toMatchObject({ winner: 1 });
+  });
+  it("a late first hit is not cancelled by the silence timeout", () => {
+    const g = start(new QuickDraw());
+    g.onInput({ player: 1, kind: "flick", timeNs: (HEARD + 2900) * MS, value: 0 });
+    g.onTick((HEARD + 3100) * MS); // past cue + 3 s but inside the 500 ms wait for the other phone
+    expect(g.result()).toBeNull();
+  });
+});
+
 describe("Samurai", () => {
   const play = (claps: number[]) => {
     const g = start(new Samurai());

@@ -1,5 +1,8 @@
 package com.switchlite.app
 
+import com.switchlite.app.calibration.Calibration
+import com.switchlite.app.calibration.Calibrator
+import com.switchlite.app.calibration.elevationDeg
 import com.switchlite.app.detectors.ClapDetector
 import com.switchlite.app.detectors.FlickDetector
 import com.switchlite.app.detectors.MotionMeter
@@ -18,6 +21,7 @@ data class PhoneView(
     val roundId: Int,
     val role: String?,
     val endNs: Long,
+    val startNs: Long = 0,
 ) {
     companion object {
         fun parse(m: JSONObject) = PhoneView(
@@ -30,13 +34,19 @@ data class PhoneView(
             roundId = m.optInt("roundId"),
             role = m.optString("role").ifEmpty { null },
             endNs = m.optLong("endNs"),
+            startNs = m.optLong("startNs"),
         )
     }
 }
 
+/** A flick or button press, [tMs] after the round start in server time, with the barrel angle above level at that moment. */
+data class ReplayEvent(val kind: String, val tMs: Double, val deg: Double?)
+
 /** Runs the right detector for the current round and reports what it finds. */
 class GameRunner(
     private val offsetNs: () -> Long?,
+    /** Called once when a Quick Draw round ends: rows [t ms from round start, spin rad/s, barrel degrees above level] and the presses. */
+    private val onReplay: (round: Int, samples: List<DoubleArray>, events: List<ReplayEvent>) -> Unit = { _, _, _ -> },
     private val emit: (game: String, kind: String, round: Int, phoneNs: Long, serverNs: Long, value: Double?) -> Unit,
 ) {
     private var round: PhoneView? = null
@@ -46,11 +56,20 @@ class GameRunner(
     private var meter = MotionMeter()
     private var swung = false
     private var nextMotionNs = 0L
+    private val samples = ArrayList<DoubleArray>()
+    private val events = ArrayList<ReplayEvent>()
+    @Volatile var calibration: Calibration = Calibration.NONE
+    @Volatile var calibrator: Calibrator? = null // while set, the sensor readings feed the calibration
+    @Volatile private var elevation = Double.NaN // degrees the top edge is above level, NaN until gravity arrives
+    private var lastSampleNs = Long.MIN_VALUE / 2
 
     @Synchronized
     fun onPhone(v: PhoneView) {
         if (v.mode != "round") {
+            round?.let { if (it.game == "quickDraw" && samples.isNotEmpty()) onReplay(it.roundId, ArrayList(samples), ArrayList(events)) }
             round = null
+            samples.clear()
+            events.clear()
         } else if (round?.roundId != v.roundId) {
             round = v
             flick = FlickDetector()
@@ -59,12 +78,23 @@ class GameRunner(
             meter = MotionMeter()
             swung = false
             nextMotionNs = 0
+            samples.clear()
+            events.clear()
+            lastSampleNs = Long.MIN_VALUE / 2
         }
+    }
+
+    /** Gravity direction in the phone's own axes, so the angle needs no integration and cannot drift. */
+    fun onGravity(x: Float, y: Float, z: Float) {
+        calibrator?.gravity(x, y, z)
+        elevation = elevationDeg(x, y, z, calibration) ?: Double.NaN
     }
 
     @Synchronized
     fun stop() {
-        round = null
+        round = null // no replay: the phone lost its connection
+        samples.clear()
+        events.clear()
     }
 
     /** A volume button press fires in Quick Draw, like a flick. [tNs] is on the elapsedRealtimeNanos clock. */
@@ -72,17 +102,34 @@ class GameRunner(
     fun onButton(tNs: Long) {
         val r = round ?: return
         val offset = offsetNs() ?: return
-        if (r.game == "quickDraw") emit(r.game, "flick", r.roundId, tNs, tNs + offset, null)
+        if (r.game == "quickDraw") {
+            val deg = elevation.takeUnless { it.isNaN() }
+            events += ReplayEvent("button", (tNs + offset - r.startNs) / 1e6, deg)
+            emit(r.game, "flick", r.roundId, tNs, tNs + offset, deg)
+        }
     }
 
     @Synchronized
     fun onSample(isGyro: Boolean, tNs: Long, x: Float, y: Float, z: Float) {
+        if (isGyro) calibrator?.gyro(x, y, z)
         val r = round ?: return
         val offset = offsetNs() ?: return
         val size = magnitude(x, y, z)
         fun send(kind: String, value: Double? = null) = emit(r.game!!, kind, r.roundId, tNs, tNs + offset, value)
         when (r.game) {
-            "quickDraw" -> if (isGyro) flick.onSample(tNs, size)?.let { send("flick") }
+            "quickDraw" -> if (isGyro) {
+                val deg = elevation.takeUnless { it.isNaN() }
+                if (deg != null && tNs - lastSampleNs >= 9_500_000L && samples.size < 2500) { // about 100 rows a second is enough to draw
+                    lastSampleNs = tNs
+                    val b = calibration.gyroBias
+                    val spin = magnitude((x - b[0]).toFloat(), (y - b[1]).toFloat(), (z - b[2]).toFloat())
+                    samples += doubleArrayOf((tNs + offset - r.startNs) / 1e6, spin.toDouble(), deg)
+                }
+                flick.onSample(tNs, size)?.let {
+                    events += ReplayEvent("flick", (tNs + offset - r.startNs) / 1e6, deg)
+                    send("flick", deg)
+                }
+            }
             "samurai" ->
                 if (r.role == "attacker") {
                     if (isGyro && !swung) swing.onSample(tNs, size)?.let {

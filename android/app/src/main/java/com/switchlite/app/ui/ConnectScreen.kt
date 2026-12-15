@@ -60,6 +60,8 @@ fun ConnectScreen(
                 if (phoneView != null) PlayPanel(phoneView, onReady)
                 Text("Wi-Fi bound: ${if (wifiBound) "yes" else "no"}")
                 if (estimate != null) SyncStats(estimate)
+                Button(onClick = debug::calibrate, modifier = Modifier.fillMaxWidth()) { Text("Calibrate level (phone flat, screen up)") }
+                Text(debug.calibrationText)
                 Text("Gyro: %.1f rad/s at %.0f Hz".format(debug.gyro, debug.rateHz))
                 Text("Flicks: ${debug.flicks}", fontSize = 32.sp)
                 Button(onClick = debug::toggleRecording, modifier = Modifier.fillMaxWidth()) {

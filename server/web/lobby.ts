@@ -1,6 +1,6 @@
 // The big screen. It shows what the server says and plays the cue sound. It decides nothing.
 // Plain TypeScript with erasable types only: the server strips them before sending.
-import type { LobbySnapshot, ServerMessage } from "../src/protocol.ts";
+import type { LobbySnapshot, ReplayEvent, ServerMessage } from "../src/protocol.ts";
 
 const $ = (id: string) => document.getElementById(id)!;
 const ws = new WebSocket(`ws://${location.host}`);
@@ -100,6 +100,7 @@ function render(s: LobbySnapshot) {
     ($(`meter${n}`).firstElementChild as HTMLElement).style.width = `${calm * 100}%`;
   }
   $("warn").textContent = s.warnings.join("   ");
+  if (s.phase !== "result") stopReplay();
   renderDiag(s);
 }
 
@@ -138,6 +139,7 @@ ws.onclose = () => {
 ws.onmessage = (e) => {
   const m = JSON.parse(e.data) as ServerMessage;
   if (m.type === "pong") onPong(m);
+  else if (m.type === "replay") onReplay(m);
   else if (m.type === "state") {
     snap = m.snapshot;
     render(snap);
@@ -172,3 +174,232 @@ addEventListener("keydown", (e) => {
   }
 });
 addEventListener("click", unlock);
+
+// ---- motion replay: each phone drawn as a pendulum. It hangs down at rest and swings up to aim, with the hit zone shaded ----
+type Replay = { player: number; round: number; cueMs: number | null; coneDeg: number; samples: number[][]; events: ReplayEvent[] };
+let replays: Replay[] = [];
+let replayStart: number | undefined;
+let replayTimer = 0;
+let replayFrame = 0;
+let window0 = 0;
+let window1 = 0;
+const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+/** Row nearest before t: [t, spin rad/s, barrel degrees above level]. */
+function rowAt(rows: number[][], t: number): number[] {
+  let best = rows[0] ?? [t, 0, -90];
+  for (const r of rows) {
+    if (r[0] > t) break;
+    best = r;
+  }
+  return best;
+}
+
+function onReplay(m: Replay & { type: string }) {
+  if (replays.length && replays[0].round !== m.round) replays = [];
+  replays = replays.filter((r) => r.player !== m.player).concat(m);
+  clearTimeout(replayTimer);
+  replayTimer = window.setTimeout(startReplay, replays.length >= 2 ? 100 : 1200); // wait a moment for the other phone
+}
+
+const inCone = (deg: number, cone: number) => Math.abs(deg) <= cone;
+
+function startReplay() {
+  if (snap?.phase !== "result" || !replays.length) return;
+  const cue = replays[0].cueMs;
+  const times = replays.flatMap((r) => r.events.map((e) => e.t));
+  const first = Math.min(...times, cue ?? Infinity);
+  const last = Math.max(...times, cue === null ? -Infinity : cue + 1000);
+  window0 = Math.max(0, first - 700);
+  window1 = Math.min(window0 + 4500, Math.max(last + 600, window0 + 1500));
+  for (const n of [1, 2]) {
+    $(`view${n}`).hidden = false;
+    const mine = replays.find((r) => r.player === n);
+    $(`info${n}`).textContent = mine?.events.length
+      ? mine.events
+          .map((e) => {
+            const when = cue === null ? "" : ` ${e.t - cue >= 0 ? "+" : ""}${(e.t - cue).toFixed(0)} ms`;
+            const aim = e.deg === undefined ? "" : inCone(e.deg, mine.coneDeg) ? `, HIT ${Math.abs(e.deg).toFixed(0)}° from level` : `, MISS ${Math.abs(e.deg).toFixed(0)}° from level`;
+            return `${e.kind}${when}${aim}`;
+          })
+          .join(" | ")
+      : "no shot";
+  }
+  $("timeline").hidden = false;
+  replayStart = performance.now();
+  cancelAnimationFrame(replayFrame);
+  replayFrame = requestAnimationFrame(drawReplay);
+}
+
+function stopReplay() {
+  clearTimeout(replayTimer);
+  cancelAnimationFrame(replayFrame);
+  replayStart = undefined;
+  if (replays.length === 0) return;
+  for (const n of [1, 2]) {
+    $(`view${n}`).hidden = true;
+    $(`info${n}`).textContent = "";
+  }
+  $("timeline").hidden = true;
+  if (snap?.phase === "round" || snap?.phase === "menu") replays = [];
+}
+
+function drawReplay() {
+  if (replayStart === undefined) return;
+  const span = window1 - window0;
+  const cycle = span * 3 + 800; // once at full speed, once at half speed, then a short rest
+  const e = (performance.now() - replayStart) % cycle;
+  const half = e >= span; // second pass
+  const t = window0 + Math.min(span, half ? (e - span) / 0.5 : e);
+  const label = half ? ((e - span) / 0.5 > span ? "" : "HALF SPEED") : "FULL SPEED";
+  for (const n of [1, 2]) drawPhone(n, t, label);
+  drawTimeline(t, label);
+  replayFrame = requestAnimationFrame(drawReplay);
+}
+
+function drawPhone(n: number, t: number, label: string) {
+  const cv = $(`view${n}`) as HTMLCanvasElement;
+  const g = cv.getContext("2d")!;
+  const color = css(`--p${n}`);
+  const mine = replays.find((r) => r.player === n);
+  g.clearRect(0, 0, cv.width, cv.height);
+  if (!mine) return;
+  const dir = n === 1 ? 1 : -1; // the players face each other: P1 aims right, P2 aims left
+  const [px, py, len] = [cv.width / 2 - dir * 40, 70, 150]; // hand position and barrel length
+  const tip = (deg: number) => [px + dir * Math.cos((deg * Math.PI) / 180) * len, py - Math.sin((deg * Math.PI) / 180) * len];
+  const now = rowAt(mine.samples, t);
+  // hit zone: a wedge of +-cone degrees around level
+  g.fillStyle = "rgba(34,197,94,0.18)";
+  g.beginPath();
+  g.moveTo(px, py);
+  for (let d = -mine.coneDeg; d <= mine.coneDeg; d += 2.5) g.lineTo(tip(d)[0], tip(d)[1]);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = "rgba(34,197,94,0.7)";
+  g.lineWidth = 2;
+  for (const d of [-mine.coneDeg, mine.coneDeg]) {
+    g.beginPath();
+    g.moveTo(px, py);
+    g.lineTo(tip(d)[0], tip(d)[1]);
+    g.stroke();
+  }
+  g.setLineDash([4, 6]); // straight down: where it rests
+  g.strokeStyle = "#3a3f4b";
+  g.beginPath();
+  g.moveTo(px, py);
+  g.lineTo(px, py + len);
+  g.stroke();
+  g.setLineDash([]);
+  g.lineCap = "round";
+  for (let ago = 300; ago > 0; ago -= 30) { // fading trail
+    const [tx, ty] = tip(rowAt(mine.samples, t - ago)[2]);
+    g.strokeStyle = color;
+    g.globalAlpha = 0.3 * (1 - ago / 320);
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(px, py);
+    g.lineTo(tx, ty);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  const [tx, ty] = tip(now[2]);
+  g.strokeStyle = color;
+  g.lineWidth = 10;
+  g.beginPath();
+  g.moveTo(px, py);
+  g.lineTo(tx, ty);
+  g.stroke();
+  g.fillStyle = css("--text");
+  g.beginPath();
+  g.arc(px, py, 7, 0, Math.PI * 2);
+  g.fill();
+  g.textAlign = "center";
+  g.font = "bold 22px system-ui";
+  for (const ev of mine.events) { // ring and verdict at the moment of the press
+    const since = t - ev.t;
+    if (since < 0 || since > 900) continue;
+    const ok = ev.deg === undefined || inCone(ev.deg, mine.coneDeg);
+    const c = ok ? css("--good") : css("--warn");
+    const [ex, ey] = ev.deg === undefined ? [tx, ty] : tip(ev.deg);
+    g.strokeStyle = c;
+    g.fillStyle = c;
+    g.globalAlpha = Math.max(0, 1 - since / 900);
+    g.lineWidth = 4;
+    g.beginPath();
+    g.arc(ex, ey, 14 + since / 14, 0, Math.PI * 2);
+    g.stroke();
+    g.fillText(`${ev.kind === "button" ? "BUTTON" : "FLICK"}: ${ok ? "HIT" : "MISS"}`, cv.width / 2, cv.height - 52);
+    g.globalAlpha = 1;
+  }
+  g.font = "16px system-ui";
+  g.fillStyle = css("--muted");
+  g.textAlign = "left";
+  g.fillText(`${now[2].toFixed(0)}° from level   spin ${now[1].toFixed(1)} rad/s`, 8, cv.height - 28);
+  g.fillText(label, 8, cv.height - 8);
+}
+
+function drawTimeline(t: number, label: string) {
+  const cv = $("timeline") as HTMLCanvasElement;
+  const g = cv.getContext("2d")!;
+  g.clearRect(0, 0, cv.width, cv.height);
+  const [left, right, top, bottom] = [30, cv.width - 20, 30, cv.height - 50];
+  const x = (ms: number) => left + ((ms - window0) / (window1 - window0)) * (right - left);
+  const y = (deg: number) => bottom - ((deg + 90) / 180) * (bottom - top); // -90 hanging, 0 level, +90 straight up
+  const cone = replays[0]?.coneDeg ?? 22.5;
+  g.fillStyle = "rgba(34,197,94,0.18)"; // the hit zone as a band
+  g.fillRect(left, y(cone), right - left, y(-cone) - y(cone));
+  g.font = "16px system-ui";
+  g.fillStyle = css("--muted");
+  g.textAlign = "left";
+  g.fillText("level", left + 4, y(0) - 4);
+  g.fillText("hanging", left + 4, bottom - 4);
+  g.textAlign = "center";
+  const cue = replays[0]?.cueMs;
+  if (cue !== null && cue !== undefined) {
+    g.strokeStyle = "#ffffff";
+    g.setLineDash([6, 6]);
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(x(cue), top);
+    g.lineTo(x(cue), bottom);
+    g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = "#ffffff";
+    g.font = "18px system-ui";
+    g.fillText("BEEP", x(cue), top - 8);
+  }
+  g.font = "18px system-ui";
+  for (const n of [1, 2]) {
+    const r = replays.find((q) => q.player === n);
+    if (!r) continue;
+    g.strokeStyle = css(`--p${n}`);
+    g.fillStyle = css(`--p${n}`);
+    g.lineWidth = 3;
+    g.beginPath();
+    let started = false;
+    for (const row of r.samples) {
+      if (row[0] < window0 || row[0] > window1) continue;
+      if (started) g.lineTo(x(row[0]), y(row[2]));
+      else g.moveTo(x(row[0]), y(row[2]));
+      started = true;
+    }
+    g.stroke();
+    for (const ev of r.events) {
+      g.lineWidth = ev.kind === "button" ? 5 : 2;
+      g.beginPath();
+      g.moveTo(x(ev.t), top + 10);
+      g.lineTo(x(ev.t), bottom);
+      g.stroke();
+      g.fillText(ev.kind, x(ev.t), bottom + 20 + (n - 1) * 20);
+    }
+  }
+  g.strokeStyle = css("--muted"); // playhead
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(x(t), top);
+  g.lineTo(x(t), bottom);
+  g.stroke();
+  g.fillStyle = css("--muted");
+  g.textAlign = "right";
+  g.fillText(`barrel angle over time   ${label}`, right, 18);
+}

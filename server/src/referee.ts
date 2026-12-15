@@ -31,12 +31,14 @@ export class Referee {
   private replaying = false;
   private matchWinner: Player | null = null;
   private undo: { wins: Pair; points: Pair; played: number } | null = null;
+  private cueMs: number | null = null; // last Quick Draw cue, ms after the round start
   private headline = "Pick a game";
   private sub = "1 Quick Draw   2 Samurai   3 Zen";
 
   constructor(private env: RefereeEnv, private speakerDelayMs = 0) {}
 
   roundId() { return this.id; }
+  lastCueMs() { return this.cueMs; }
   currentPhase() { return this.phase; }
 
   setConnected(p: Player, on: boolean) {
@@ -238,19 +240,29 @@ export class Referee {
 
   private finishRound(r: RoundResult, now: number) {
     this.env.log?.(`judged ${this.game} round ${this.id}: ${JSON.stringify(r)}`);
+    const resultMs = this.game === "quickDraw" ? C.QUICKDRAW_RESULT_MS : C.RESULT_MS;
+    this.cueMs = this.module instanceof QuickDraw ? (this.module.cueScheduledNs - this.roundStartNs) / MS + this.speakerDelayMs : null;
     this.phase = "result";
     this.module = null;
     this.replaying = r.type === "replay";
     if (r.type === "replay") {
-      this.until = now + C.REPLAY_MS * MS;
-      this.headline = r.by ? `${r.reason === "false start" ? "False start" : r.reason === "no swing" ? "No swing" : "Replay"}: Player ${r.by}` : `Replay: ${r.reason}`;
+      this.until = now + (this.game === "quickDraw" ? resultMs : C.REPLAY_MS) * MS;
+      this.headline = r.by
+        ? `${r.reason === "false start" ? "False start" : r.reason === "no swing" ? "No swing" : "Replay"}: Player ${r.by}`
+        : r.reason === "nobody hit" ? "Draw: nobody hit" : `Replay: ${r.reason}`;
       this.sub = "Same round again";
       return;
     }
     this.undo = { wins: [...this.wins], points: [...this.points], played: this.played };
     this.played++;
-    this.until = now + C.RESULT_MS * MS;
-    const num = (n: number | undefined) => (n === undefined ? "no flick" : `${n.toFixed(0)} ms`);
+    this.until = now + resultMs * MS;
+    const shot = (p: 1 | 2) => {
+      const ms = r.type === "win" ? r.detail[`p${p}Ms`] : undefined;
+      const deg = r.type === "win" ? r.detail[`p${p}Deg`] : undefined;
+      if (ms === undefined) return "no shot";
+      const angle = deg === undefined ? "" : ` (${Math.abs(deg).toFixed(0)}° from level)`;
+      return r.type === "win" && r.detail[`p${p}Miss`] ? `missed${angle}` : `${ms.toFixed(0)} ms${angle}`;
+    };
     if (r.type === "points") {
       this.points[r.player - 1] += r.points;
       this.matchWinner = samuraiWinner(this.points, this.played);
@@ -262,7 +274,7 @@ export class Referee {
     this.matchWinner = this.wins[r.winner - 1] >= C.WINS_NEEDED ? r.winner : null;
     if (this.game === "quickDraw") {
       this.headline = `Player ${r.winner} wins the round`;
-      this.sub = `Player 1: ${num(r.detail.p1Ms)}   Player 2: ${num(r.detail.p2Ms)}`;
+      this.sub = `Player 1: ${shot(1)}   Player 2: ${shot(2)}`;
     } else {
       this.headline = `Player ${r.winner} is calmest`;
       this.sub = `Motion: Player 1 ${r.detail.p1.toFixed(1)}   Player 2 ${r.detail.p2.toFixed(1)}`;

@@ -65,10 +65,30 @@ class FakePhone {
     else if (m.type === "phone") this.onView(m);
   }
 
+  private rec?: { round: number; at: number; kind: string; deg: number }; // this round's press, for the replay
   private zenTimer?: ReturnType<typeof setInterval>;
+
+  /** Pretend rows: hanging still, then the barrel swings up to the press angle, then drops back a little. */
+  sendReplay() {
+    const { round, at, kind, deg } = this.rec!;
+    this.rec = undefined;
+    const samples: number[][] = [];
+    const rise = 260; // ms the swing takes
+    let last = -90;
+    for (let t = 0; t <= at + 400; t += 10) {
+      const k = Math.min(1, Math.max(0, (t - (at - rise)) / rise));
+      const eased = k * k * (3 - 2 * k);
+      const after = t > at ? Math.min(1, (t - at) / 400) * 20 : 0; // sags after the shot
+      const elevation = -90 + (deg + 90) * eased - after + gauss() * 0.4;
+      samples.push([t, Math.abs(elevation - last) / 0.01 * (Math.PI / 180), elevation]);
+      last = elevation;
+    }
+    this.send({ type: "replay", round, samples, events: [{ kind, t: at, deg }] });
+  }
 
   onView(v: PhoneView) {
     clearInterval(this.zenTimer); // a new screen cancels the old round's motion stream
+    if (v.mode !== "round" && this.rec) this.sendReplay();
     if (v.mode === "ready" && !v.ready) setTimeout(() => this.send({ type: "ready" }), 300);
     if (v.mode !== "round") return;
     const start = v.startNs!;
@@ -78,7 +98,9 @@ class FakePhone {
         clearInterval(wait);
         const heard = snapshot.cueAtNs + snapshot.speakerDelayMs * MS;
         const t = Math.random() < FALSE_START_RATE ? heard - 400 * MS : heard + (this.reaction + gauss() * 30) * MS;
-        this.at(t, () => this.emit(v, "flick", t));
+        const deg = Math.random() < 0.2 ? (Math.random() < 0.5 ? -1 : 1) * (35 + Math.random() * 25) : gauss() * 7; // 20% miss
+        this.rec = { round: v.roundId!, at: (t - start) / MS, kind: Math.random() < 0.5 ? "button" : "flick", deg };
+        this.at(t, () => this.emit(v, "flick", t, deg));
       }, 10);
     } else if (v.game === "samurai") {
       if (v.role === "attacker") {

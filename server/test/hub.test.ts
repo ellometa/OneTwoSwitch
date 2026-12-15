@@ -41,3 +41,21 @@ describe("seats", () => {
     expect(third.sent[0]).toEqual({ type: "assigned", player: 2 }); // seat 1 is still taken by fresh
   });
 });
+
+describe("replay", () => {
+  it("passes a phone's motion to lobbies, and rejects junk or another round's data", () => {
+    const { hub, conn } = setup();
+    const lobby = conn("lobby"), a = conn("a");
+    hub.onMessage(lobby.c, { type: "hello", role: "lobby" }, 0);
+    hub.onMessage(a.c, { type: "hello", role: "phone" }, 0);
+    const events = [{ kind: "button" as const, t: 2300, deg: 12 }];
+    hub.onMessage(a.c, { type: "replay", round: 0, samples: [[0, 0, -90], [10, 1, -80]], events }, 0);
+    const got = lobby.sent.filter((m) => m.type === "replay");
+    expect(got).toHaveLength(1);
+    expect(got[0]).toMatchObject({ player: 1, round: 0, events });
+    hub.onMessage(a.c, { type: "replay", round: 5, samples: [[0, 0, -90]], events }, 0); // wrong round
+    hub.onMessage(a.c, { type: "replay", round: 0, samples: [[0, 0]] as any, events }, 0); // bad row
+    hub.onMessage(a.c, { type: "replay", round: 0, samples: [[0, 0, NaN]], events }, 0);
+    expect(lobby.sent.filter((m) => m.type === "replay")).toHaveLength(1);
+  });
+});

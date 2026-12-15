@@ -14,6 +14,7 @@ import com.switchlite.app.net.SyncClient
 import com.switchlite.app.net.WifiBinding
 import com.switchlite.app.timesync.Estimate
 import com.switchlite.app.ui.ConnectScreen
+import org.json.JSONArray
 import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
@@ -35,7 +36,13 @@ class MainActivity : ComponentActivity() {
         },
         onMessage = ::onServerMessage,
     )
-    private val runner = GameRunner(offsetNs = { sync.offsetNs }) { game, kind, round, phoneNs, serverNs, value ->
+    private val runner = GameRunner(offsetNs = { sync.offsetNs }, onReplay = { round, rows, events ->
+        sync.send(
+            JSONObject().put("type", "replay").put("round", round)
+                .put("samples", JSONArray(rows.map { r -> JSONArray(r.toList()) }))
+                .put("events", JSONArray(events.map { e -> JSONObject().put("kind", e.kind).put("t", e.tMs).apply { e.deg?.let { put("deg", it) } } })),
+        )
+    }) { game, kind, round, phoneNs, serverNs, value ->
         sync.send(
             JSONObject().put("type", "input").put("game", game).put("kind", kind).put("round", round)
                 .put("phoneTimeNs", phoneNs).put("serverTimeNs", serverNs).apply { value?.let { put("value", it) } },

@@ -53,8 +53,8 @@ class GameRunnerTest {
         assertEquals(-90.0, rows[0][2], 0.01)
         assertEquals(12.0, rows[1][0], 0.001) // ms from the round start, server time
         assertEquals(12.0, rows[1][1], 0.001) // spin speed
-        assertEquals(listOf("flick" to 12.0, "button" to 20.0), events.map { it.kind to it.tMs })
-        assertEquals(0.0, events[1].deg!!, 0.01)
+        assertEquals(listOf("flick" to 12.0), events.map { it.kind to it.tMs }) // the later button press is not a second shot
+        assertEquals(0.0, events[0].deg!!, 0.01)
     }
 
     @Test

@@ -58,6 +58,19 @@ class GameRunnerTest {
     }
 
     @Test
+    fun oneShotPerRoundEvenIfTheButtonPressJoltsTheGyro() {
+        runner.onPhone(round("quickDraw").copy(startNs = 1000 * ms))
+        assertEquals(true, runner.onButton(9 * ms))
+        runner.onSample(true, 0, 0f, 0f, 0f)
+        runner.onSample(true, 12 * ms, 12f, 0f, 0f) // the jolt crosses the flick threshold
+        assertEquals(false, runner.onButton(30 * ms)) // a second press does nothing, no second click
+        assertEquals(listOf("quickDraw flick r7 phone=9 server=1009"), sent)
+        sent.clear()
+        runner.onPhone(round("quickDraw").copy(roundId = 8, startNs = 1000 * ms)) // next round shoots again
+        assertEquals(true, runner.onButton(40 * ms))
+    }
+
+    @Test
     fun shotsCarryTheBarrelAngle() {
         runner.onPhone(round("quickDraw").copy(startNs = 1000 * ms))
         runner.onGravity(0f, 9.8f * 0.5f, 9.8f * 0.866f) // top edge 30 degrees above level

@@ -140,11 +140,6 @@ class DebugSession(context: Context, private val sync: () -> SyncClient, private
     }
 
     private fun onFlick(tNs: Long) {
-        flicks++
-        val offset = sync().offsetNs ?: return
-        sync().send(
-            JSONObject().put("type", "input").put("game", "quickDraw").put("kind", "flick")
-                .put("phoneTimeNs", tNs).put("serverTimeNs", tNs + offset).put("round", 0),
-        )
+        flicks++ // only a screen counter: rounds get their shots from GameRunner
     }
 }

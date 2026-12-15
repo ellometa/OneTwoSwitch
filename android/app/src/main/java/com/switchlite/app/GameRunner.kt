@@ -55,6 +55,7 @@ class GameRunner(
     private var clap = ClapDetector()
     private var meter = MotionMeter()
     private var swung = false
+    private var shot = false // Quick Draw: one shot per round, whether button or flick
     private var nextMotionNs = 0L
     private val samples = ArrayList<DoubleArray>()
     private val events = ArrayList<ReplayEvent>()
@@ -77,6 +78,7 @@ class GameRunner(
             clap = ClapDetector()
             meter = MotionMeter()
             swung = false
+            shot = false
             nextMotionNs = 0
             samples.clear()
             events.clear()
@@ -102,7 +104,8 @@ class GameRunner(
     fun onButton(tNs: Long): Boolean { // true when the press counted as a shot
         val r = round ?: return false
         val offset = offsetNs() ?: return false
-        if (r.game == "quickDraw") {
+        if (r.game == "quickDraw" && !shot) {
+            shot = true
             val deg = elevation.takeUnless { it.isNaN() }
             events += ReplayEvent("button", (tNs + offset - r.startNs) / 1e6, deg)
             emit(r.game, "flick", r.roundId, tNs, tNs + offset, deg)
@@ -127,7 +130,8 @@ class GameRunner(
                     val spin = magnitude((x - b[0]).toFloat(), (y - b[1]).toFloat(), (z - b[2]).toFloat())
                     samples += doubleArrayOf((tNs + offset - r.startNs) / 1e6, spin.toDouble(), deg)
                 }
-                flick.onSample(tNs, size)?.let {
+                flick.onSample(tNs, size)?.takeUnless { shot }?.let {
+                    shot = true // pressing the button jolts the phone too: the first of the two is the shot
                     events += ReplayEvent("flick", (tNs + offset - r.startNs) / 1e6, deg)
                     send("flick", deg)
                 }

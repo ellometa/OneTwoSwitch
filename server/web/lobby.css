@@ -1,0 +1,37 @@
+/* Placeholder look. Colours and fonts live in these variables, so restyling is one block. */
+:root {
+  --bg: #15171c;
+  --text: #f2f3f5;
+  --muted: #8b90a0;
+  --p1: #3b82f6;
+  --p2: #f59e0b;
+  --warn: #ef4444;
+  --good: #22c55e;
+  --font: system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-family: var(--font); }
+body.flash { background: #fff; }
+#title { padding: 16px 24px; font-size: 28px; color: var(--muted); }
+main { flex: 1; display: grid; grid-template-columns: 1fr 2fr 1fr; align-items: center; gap: 16px; padding: 0 24px; }
+.player { text-align: center; padding: 24px 8px; border-top: 8px solid var(--c); }
+#p1 { --c: var(--p1); }
+#p2 { --c: var(--p2); }
+.player h2 { margin: 0; color: var(--c); font-size: 36px; }
+.score { font-size: 120px; font-weight: 700; line-height: 1.1; }
+.chip { font-size: 22px; color: var(--muted); min-height: 1.4em; }
+.chip.ok { color: var(--good); }
+.meter { height: 28px; margin-top: 16px; background: #2a2e38; visibility: hidden; }
+.meter > div { height: 100%; width: 100%; background: var(--c); transition: width 0.1s; }
+body.zen .meter { visibility: visible; }
+#center { text-align: center; }
+#headline { font-size: 64px; margin: 0 0 12px; }
+#sub { font-size: 32px; color: var(--muted); margin: 0; }
+#count { font-size: 160px; font-weight: 700; margin: 0; }
+body.win1 #headline { color: var(--p1); }
+body.win2 #headline { color: var(--p2); }
+footer { padding: 12px 24px; color: var(--muted); font-size: 16px; }
+#warn { color: var(--warn); font-size: 22px; min-height: 1.4em; }
+#diag { position: fixed; inset: 10% 10%; background: #000d; padding: 24px; font-size: 20px; overflow: auto; }
+#sound { position: fixed; top: 0; right: 0; background: var(--warn); padding: 8px 16px; font-size: 18px; }
+#sound.on { display: none; }

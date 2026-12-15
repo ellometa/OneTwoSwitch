@@ -1,0 +1,134 @@
+// Two pretend phones plus a pretend lobby that play one match against the running server.
+//   npm run fake -- quickDraw|samurai|zen
+// Each phone has its own clock and syncs it with the real ping-pong math, so the whole timing path runs.
+import type { Game, LobbySnapshot, PhoneView, ServerMessage } from "../src/protocol.ts";
+import { estimateOffset, type Sample } from "../src/timesync.ts";
+
+const URL = process.env.SERVER ?? "ws://127.0.0.1:8080";
+const game = (process.argv[2] ?? "quickDraw") as Game;
+const MS = 1e6;
+const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 2; // about -3..3
+const FALSE_START_RATE = 0.1;
+
+let snapshot: LobbySnapshot | undefined;
+let swingAt: number | undefined; // shared so the defender "reacts" to the attacker (server time)
+
+class FakePhone {
+  ws = new WebSocket(URL);
+  base = Math.random() * 1e12; // this phone's clock is not the server's
+  offset = 0;
+  player = 0;
+  constructor(public name: string, public reaction: number, public motionRate: number) {
+    this.ws.onopen = () => {
+      this.send({ type: "hello", role: "phone" });
+      void this.sync();
+    };
+    this.ws.onmessage = (e) => this.onMessage(JSON.parse(e.data));
+  }
+  now = () => performance.now() * MS + this.base; // phone time
+  send = (m: object) => this.ws.send(JSON.stringify(m));
+
+  private pending = new Map<number, (m: Extract<ServerMessage, { type: "pong" }>, t4: number) => void>();
+
+  async sync() {
+    const samples: Sample[] = [];
+    for (let id = 1; id <= 30; id++) {
+      const t1 = this.now();
+      this.send({ type: "ping", id, t1 });
+      await new Promise<void>((done) => this.pending.set(id, (m, t4) => (samples.push({ t1, t2: m.t2, t3: m.t3, t4 }), done())));
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    const e = estimateOffset(samples);
+    this.offset = e.offsetNs;
+    this.send({ type: "syncReport", device: this.name, ...e });
+  }
+
+  /** Runs fn when server time reaches serverNs. */
+  at(serverNs: number, fn: () => void) {
+    setTimeout(fn, (serverNs - (this.now() + this.offset)) / MS);
+  }
+
+  emit(v: PhoneView, kind: string, serverNs: number, value?: number) {
+    const phoneTimeNs = serverNs - this.offset;
+    this.send({ type: "input", game: v.game, kind, phoneTimeNs, serverTimeNs: serverNs, round: v.roundId, value });
+  }
+
+  onMessage(m: ServerMessage) {
+    if (m.type === "pong") this.pending.get(m.id)?.(m, this.now());
+    else if (m.type === "assigned") this.player = m.player;
+    else if (m.type === "phone") this.onView(m);
+  }
+
+  onView(v: PhoneView) {
+    if (v.mode === "ready" && !v.ready) setTimeout(() => this.send({ type: "ready" }), 300);
+    if (v.mode !== "round") return;
+    const start = v.startNs!;
+    if (v.game === "quickDraw") {
+      const wait = setInterval(() => {
+        if (!snapshot?.cueAtNs) return;
+        clearInterval(wait);
+        const heard = snapshot.cueAtNs + snapshot.speakerDelayMs * MS;
+        const t = Math.random() < FALSE_START_RATE ? heard - 400 * MS : heard + (this.reaction + gauss() * 30) * MS;
+        this.at(t, () => this.emit(v, "flick", t));
+      }, 10);
+    } else if (v.game === "samurai") {
+      if (v.role === "attacker") {
+        const t = start + 1500 * MS;
+        swingAt = t;
+        this.at(t, () => this.emit(v, "swing", t));
+      } else {
+        const wait = setInterval(() => {
+          if (swingAt === undefined) return;
+          clearInterval(wait);
+          const t = swingAt + (40 + gauss() * 60) * MS;
+          this.at(t, () => this.emit(v, "clap", t));
+          swingAt = undefined;
+        }, 10);
+      }
+    } else {
+      let total = 0;
+      const timer = setInterval(() => {
+        const t = this.now() + this.offset;
+        total += this.motionRate * 0.1 * (1 + gauss() * 0.3);
+        if (t >= v.endNs!) {
+          clearInterval(timer);
+          this.emit(v, "final", t, total);
+        } else this.emit(v, "motion", t, total);
+      }, 100);
+    }
+  }
+}
+
+const phones = [new FakePhone("Fake A", 220, 0.5), new FakePhone("Fake B", 270, 0.8)];
+
+const lobby = new WebSocket(URL);
+let picked = false;
+let started = false;
+let last = "";
+lobby.onopen = () => lobby.send(JSON.stringify({ type: "hello", role: "lobby" }));
+lobby.onmessage = (e) => {
+  const m = JSON.parse(e.data) as ServerMessage;
+  if (m.type !== "state") return;
+  snapshot = m.snapshot;
+  const line = `${snapshot.phase.padEnd(9)} ${snapshot.headline}${snapshot.sub ? `  (${snapshot.sub})` : ""}  [${snapshot.scores.join(" - ")}]`;
+  if (snapshot.phase === "round" && snapshot.zen) return; // too chatty
+  if (line !== last) console.log(line);
+  last = line;
+  if (!started) {
+    started = true; // start from a clean menu, whatever the last match left behind
+    if (snapshot.phase !== "menu") lobby.send(JSON.stringify({ type: "command", cmd: "menu" }));
+  }
+  if (snapshot.phase === "menu" && !picked) {
+    picked = true;
+    lobby.send(JSON.stringify({ type: "command", cmd: "pick", game }));
+  }
+  if (snapshot.phase === "match" && picked) {
+    console.log("match finished");
+    process.exit(0);
+  }
+};
+setTimeout(() => {
+  console.log("gave up after 5 minutes");
+  process.exit(1);
+}, 300_000);
+void phones;

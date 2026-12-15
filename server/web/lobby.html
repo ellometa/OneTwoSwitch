@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Switch-Lite lobby</title>
+<link rel="stylesheet" href="/lobby.css">
+<body>
+  <div id="sound">Press any key to turn on sound</div>
+  <header id="title"></header>
+  <main>
+    <section class="player" id="p1">
+      <h2>Player 1</h2>
+      <div class="score" id="score1">0</div>
+      <div class="chip" id="chip1"></div>
+      <div class="meter" id="meter1"><div></div></div>
+    </section>
+    <section id="center">
+      <h1 id="headline"></h1>
+      <p id="sub"></p>
+      <p id="count"></p>
+    </section>
+    <section class="player" id="p2">
+      <h2>Player 2</h2>
+      <div class="score" id="score2">0</div>
+      <div class="chip" id="chip2"></div>
+      <div class="meter" id="meter2"><div></div></div>
+    </section>
+  </main>
+  <footer>
+    <div id="warn"></div>
+    <div id="keys">1 Quick Draw · 2 Samurai · 3 Zen · Space continue · R restart round · Esc menu · D diagnostics · - / = speaker delay</div>
+  </footer>
+  <pre id="diag" hidden></pre>
+  <script type="module" src="/lobby.js"></script>

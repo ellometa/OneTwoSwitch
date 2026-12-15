@@ -8,7 +8,8 @@
   "scripts": {
     "start": "tsx src/index.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "fake": "tsx tools/fakePhones.ts"
   },
   "dependencies": {
     "ws": "^8.23.2"

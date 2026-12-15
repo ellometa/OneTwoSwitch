@@ -40,11 +40,13 @@ const hub = new Hub(referee);
 // Fixed list of pages: nothing from the URL ever reaches the file system.
 const web = (name: string) => new URL(`../web/${name}`, import.meta.url);
 const apk = new URL("../../android/app/build/outputs/apk/debug/app-debug.apk", import.meta.url);
+const version = new URL("../../android/app/build/outputs/apk/debug/version.txt", import.meta.url);
 const pages: Record<string, () => [type: string, body: Buffer | string] | undefined> = {
   "/": () => ["text/html; charset=utf-8", readFileSync(web("index.html"))],
   "/lobby": () => ["text/html; charset=utf-8", readFileSync(web("lobby.html"))],
   "/lobby.css": () => ["text/css", readFileSync(web("lobby.css"))],
   "/lobby.js": () => ["text/javascript", stripTypeScriptTypes(readFileSync(web("lobby.ts"), "utf8"))],
+  "/version": () => (existsSync(version) ? ["text/plain", readFileSync(version)] : undefined),
   "/app.apk": () => (existsSync(apk) ? ["application/vnd.android.package-archive", readFileSync(apk)] : undefined),
 };
 const http = createServer((req, res) => {

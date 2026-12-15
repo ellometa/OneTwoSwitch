@@ -38,6 +38,8 @@ fun ConnectScreen(
     estimate: Estimate?,
     debug: DebugSession,
     phoneView: PhoneView?,
+    updateText: String?,
+    onUpdate: () -> Unit,
     onReady: () -> Unit,
     onConnect: (String) -> Unit,
 ) {
@@ -51,6 +53,10 @@ fun ConnectScreen(
                 OutlinedTextField(ip, { ip = it }, label = { Text("Server IP") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Button(onClick = { onConnect(ip.trim()) }, modifier = Modifier.fillMaxWidth()) { Text("Connect") }
                 Text(status)
+                if (updateText != null) {
+                    Text(updateText)
+                    if (updateText == "Update available") Button(onClick = onUpdate, modifier = Modifier.fillMaxWidth()) { Text("Install update") }
+                }
                 if (phoneView != null) PlayPanel(phoneView, onReady)
                 Text("Wi-Fi bound: ${if (wifiBound) "yes" else "no"}")
                 if (estimate != null) SyncStats(estimate)

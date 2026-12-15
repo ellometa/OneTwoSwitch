@@ -42,6 +42,9 @@ class MainActivity : ComponentActivity() {
         )
     }
     private lateinit var debug: DebugSession
+    private var updateText by mutableStateOf<String?>(null)
+    private val updater = Updater(this) { updateText = it }
+    private var host = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,10 +57,12 @@ class MainActivity : ComponentActivity() {
         val prefs = getPreferences(MODE_PRIVATE)
         val savedIp = prefs.getString("ip", Config.DEFAULT_SERVER_IP)!!
         setContent {
-            ConnectScreen(savedIp, status, wifiBound, estimate, debug, phoneView, onReady = { sync.send(JSONObject().put("type", "ready")) }) { ip ->
+            ConnectScreen(savedIp, status, wifiBound, estimate, debug, phoneView, updateText, onUpdate = { updater.install(host) }, onReady = { sync.send(JSONObject().put("type", "ready")) }) { ip ->
                 prefs.edit().putString("ip", ip).apply()
                 estimate = null
+                host = ip
                 sync.connect(ip)
+                updater.check(ip)
             }
         }
     }

@@ -10,7 +10,7 @@ android {
         applicationId = "com.switchlite.app"
         minSdk = 29 // low-latency Wi-Fi lock
         targetSdk = 37
-        versionCode = 1
+        versionCode = (System.currentTimeMillis() / 60000).toInt() // minutes since 1970: every build is newer
         versionName = "0.1"
     }
     buildFeatures { compose = true }
@@ -23,3 +23,11 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:5.5.1") // WebSocket client
     testImplementation("junit:junit:4.13.2")
 }
+
+// The server tells phones which version its APK has.
+val writeVersion = tasks.register("writeVersion") {
+    val code = android.defaultConfig.versionCode.toString()
+    val out = layout.buildDirectory.file("outputs/apk/debug/version.txt")
+    doLast { out.get().asFile.writeText(code) }
+}
+tasks.configureEach { if (name == "assembleDebug") finalizedBy(writeVersion) }

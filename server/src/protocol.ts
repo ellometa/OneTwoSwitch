@@ -22,7 +22,7 @@ export type CommandMessage =
 
 export type ClientMessage =
   | { type: "ping"; id: number; t1: number }
-  | { type: "hello"; role: "phone" | "lobby" }
+  | { type: "hello"; role: "phone" | "lobby"; player?: Player } // player: seat to take back after a reconnect
   | { type: "ready" }
   | CommandMessage
   | {

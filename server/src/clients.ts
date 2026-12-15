@@ -9,6 +9,7 @@ export interface Conn {
   role?: "phone" | "lobby";
   player?: Player;
   device?: string;
+  close?(): void; // drops the socket
 }
 
 const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
@@ -38,7 +39,14 @@ export class Hub {
           this.lobbies.add(conn);
           this.lastLobby = ""; // everyone gets a fresh copy, harmless
         } else if (msg.role === "phone") {
-          const slot = this.phones[0] ? (this.phones[1] ? undefined : 1) : 0;
+          // A phone coming back asks for its old seat. The old socket may not have timed out yet: replace it.
+          const want = msg.player === 1 || msg.player === 2 ? msg.player - 1 : undefined;
+          if (want !== undefined) {
+            const old = this.phones[want];
+            this.phones[want] = undefined;
+            old?.close?.();
+          }
+          const slot = want ?? (this.phones[0] ? (this.phones[1] ? undefined : 1) : 0);
           if (slot === undefined) {
             conn.send({ type: "full" });
             this.log(`rejected ${conn.from}: both seats taken`);
@@ -50,7 +58,7 @@ export class Hub {
           this.referee.setConnected(conn.player, true);
           this.lastPhone[slot] = "";
           conn.send({ type: "assigned", player: conn.player });
-          this.log(`Player ${conn.player} joined from ${conn.from}`);
+          this.log(`Player ${conn.player} ${want === undefined ? "joined" : "is back"} from ${conn.from}`);
         }
         break;
       case "ready":

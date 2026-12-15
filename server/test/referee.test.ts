@@ -91,7 +91,8 @@ describe("Quick Draw match", () => {
     t.startRound();
     t.r.setConnected(1, false);
     expect(t.r.currentPhase()).toBe("ready");
-    expect(t.r.snapshot().sub).toContain("Player 1 disconnected");
+    expect(t.r.snapshot().headline).toBe("Player 1 reconnecting…");
+    expect(t.r.snapshot().sub).toContain("paused");
 
     const u = rig("quickDraw");
     playRound(u, 1);
@@ -99,6 +100,28 @@ describe("Quick Draw match", () => {
     u.r.command({ type: "command", cmd: "restart" });
     expect(u.r.snapshot().scores).toEqual([0, 0]);
     expect(u.r.currentPhase()).toBe("ready");
+  });
+
+  it("after a drop and return: scores stay, both must tap Ready, the round starts over", () => {
+    const t = rig("quickDraw");
+    playRound(t, 1);
+    t.advance(5000); // round 2 ready
+    t.r.ready(1);
+    t.r.setConnected(2, false); // P2 drops while P1 has already tapped
+    t.r.setConnected(2, true);
+    t.r.setSync(2, { device: "t", offsetNs: 0, bestRttNs: 0, jitterNs: 0, uncertaintyNs: 2 * MS, atNs: 0 });
+    t.r.tick();
+    expect(t.r.currentPhase()).toBe("ready"); // P1's tap was cleared too
+    expect(t.r.snapshot().scores).toEqual([1, 0]);
+    expect(t.r.snapshot().headline).toBe("Quick Draw: round 2");
+    t.startRound(); // both tap again, round runs
+  });
+
+  it("a phone coming back mid-round (old socket not yet timed out) also restarts the round", () => {
+    const t = rig("quickDraw");
+    t.startRound();
+    t.r.setConnected(1, true);
+    expect(t.r.currentPhase()).toBe("ready");
   });
 
   it("ignores input outside a round and speaker changes are clamped", () => {

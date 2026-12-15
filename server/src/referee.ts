@@ -42,11 +42,10 @@ export class Referee {
   setConnected(p: Player, on: boolean) {
     const seat = this.seats[p - 1];
     seat.connected = on;
-    seat.ready = false;
-    if (!on) {
-      seat.sync = undefined;
-      if (this.phase === "countdown" || this.phase === "round") this.goReady(`Player ${p} disconnected. Round cancelled.`);
-    }
+    seat.sync = undefined; // a new connection must sync again
+    // Whenever someone joins or leaves, the round starts over and both players tap Ready again. Scores stay.
+    for (const s of this.seats) s.ready = false;
+    if (this.phase === "countdown" || this.phase === "round") this.goReady(`Player ${p} ${on ? "reconnected" : "disconnected"}. Round restarts.`);
   }
 
   setSync(p: Player, sync: SyncInfo) { this.seats[p - 1].sync = sync; }
@@ -124,12 +123,14 @@ export class Referee {
         warnings.push(`Player ${i + 1} clock sync is rough (±${(s.sync.uncertaintyNs / MS).toFixed(0)} ms)`);
       }
     });
+    const away = this.seats.findIndex((s) => !s.connected) + 1;
+    const paused = this.game !== null && this.phase === "ready" && away > 0;
     return {
       phase: this.phase,
       game: this.game,
       title: this.game ? TITLES[this.game] : "Switch-Lite",
-      headline: this.headline,
-      sub: this.sub,
+      headline: paused ? `Player ${away} reconnecting…` : this.headline,
+      sub: paused ? "Match paused. Scores are kept." : this.sub,
       scoreUnit: unit,
       scores: [...(unit === "points" ? this.points : this.wins)] as Pair,
       players: [{ ...this.seats[0] }, { ...this.seats[1] }],

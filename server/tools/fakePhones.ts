@@ -14,16 +14,22 @@ let snapshot: LobbySnapshot | undefined;
 let swingAt: number | undefined; // shared so the defender "reacts" to the attacker (server time)
 
 class FakePhone {
-  ws = new WebSocket(URL);
+  ws!: WebSocket;
   base = Math.random() * 1e12; // this phone's clock is not the server's
   offset = 0;
   player = 0;
   constructor(public name: string, public reaction: number, public motionRate: number) {
+    this.open();
+  }
+  /** Connects, and reconnects on its own like the real app. */
+  open() {
+    this.ws = new WebSocket(URL);
     this.ws.onopen = () => {
-      this.send({ type: "hello", role: "phone" });
+      this.send({ type: "hello", role: "phone", player: this.player || undefined });
       void this.sync();
     };
     this.ws.onmessage = (e) => this.onMessage(JSON.parse(e.data));
+    this.ws.onclose = () => setTimeout(() => this.open(), 500);
   }
   now = () => performance.now() * MS + this.base; // phone time
   send = (m: object) => this.ws.send(JSON.stringify(m));
@@ -100,6 +106,18 @@ class FakePhone {
 }
 
 const phones = [new FakePhone("Fake A", 220, 0.5), new FakePhone("Fake B", 270, 0.8)];
+
+// DROP=<seconds>: cut phone A's connection that long after the first round starts
+if (process.env.DROP) {
+  const timer = setInterval(() => {
+    if (snapshot?.phase !== "round") return;
+    clearInterval(timer);
+    setTimeout(() => {
+      console.log("--- cutting Fake A's connection");
+      phones[0].ws.close();
+    }, Number(process.env.DROP) * 1000);
+  }, 50);
+}
 
 const lobby = new WebSocket(URL);
 let picked = false;

@@ -132,7 +132,8 @@ ws.onopen = () => {
   }, 5000);
 };
 ws.onclose = () => {
-  $("headline").textContent = "Server disconnected. Reload the page.";
+  $("headline").textContent = "Server disconnected. Reconnecting…";
+  setTimeout(() => location.reload(), 1000);
 };
 ws.onmessage = (e) => {
   const m = JSON.parse(e.data) as ServerMessage;

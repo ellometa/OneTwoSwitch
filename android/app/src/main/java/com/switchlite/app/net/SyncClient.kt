@@ -26,9 +26,11 @@ class SyncClient(
     private val onEstimate: (Estimate?) -> Unit, // null: no current sync
     private val onMessage: (JSONObject) -> Unit, // everything except sync replies
 ) {
-    private val http = OkHttpClient()
+    private val http = OkHttpClient.Builder().pingInterval(Config.HEARTBEAT_MS, TimeUnit.MILLISECONDS).build()
     private var socket: WebSocket? = null
     private var worker: Thread? = null
+    @Volatile private var host: String? = null // set while the user wants to be connected
+    @Volatile private var player = 0 // seat from the server, asked for again after a reconnect
 
     /** Latest clock offset, or null while not synced. */
     @Volatile var offsetNs: Long? = null
@@ -40,14 +42,19 @@ class SyncClient(
     }
 
     fun connect(host: String) {
-        close()
+        this.host = host
+        open(host)
+    }
+
+    private fun open(host: String) {
+        teardown()
         onStatus("Connecting to $host…")
         val replies = LinkedBlockingQueue<Pair<JSONObject, Long>>()
         val request = Request.Builder().url("http://$host:${Config.SERVER_PORT}").build()
         socket = http.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 if (webSocket !== socket) return
-                webSocket.send("""{"type":"hello","role":"phone"}""")
+                webSocket.send(JSONObject().put("type", "hello").put("role", "phone").apply { if (player > 0) put("player", player) }.toString())
                 onStatus("Syncing…")
                 worker = thread(name = "timesync") { syncLoop(webSocket, replies) }
             }
@@ -55,7 +62,12 @@ class SyncClient(
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val t4 = SystemClock.elapsedRealtimeNanos() // stamp before parsing
                 val message = JSONObject(text)
-                if (message.optString("type") == "pong") replies.put(message to t4) else onMessage(message)
+                when (message.optString("type")) {
+                    "pong" -> replies.put(message to t4)
+                    "assigned" -> { player = message.optInt("player"); onMessage(message) }
+                    "full" -> { this@SyncClient.host = null; onMessage(message) } // do not keep knocking
+                    else -> onMessage(message)
+                }
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) = lost(webSocket, "server closed")
@@ -66,6 +78,12 @@ class SyncClient(
     }
 
     fun close() {
+        host = null
+        player = 0
+        teardown()
+    }
+
+    private fun teardown() {
         worker?.interrupt()
         worker = null
         socket?.cancel()
@@ -78,7 +96,14 @@ class SyncClient(
         worker?.interrupt()
         offsetNs = null
         onEstimate(null)
-        onStatus("Disconnected: $why")
+        socket = null
+        webSocket.cancel()
+        val h = host ?: return onStatus("Disconnected: $why")
+        onStatus("Lost connection ($why). Reconnecting…")
+        thread(name = "reconnect") {
+            Thread.sleep(Config.RECONNECT_MS)
+            if (host == h && socket == null) open(h)
+        }
     }
 
     private fun syncLoop(ws: WebSocket, replies: LinkedBlockingQueue<Pair<JSONObject, Long>>) {

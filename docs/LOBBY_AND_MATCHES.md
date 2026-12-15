@@ -26,6 +26,12 @@ scores stay.
 - Nobody flicking for 3 s, or no swing for 6 s, replays the round.
 - Zen calm meter scale (`ZEN_CALM_SCALE`) is a guess until real runs.
 
+## Dropped connections
+- Server pings every second and drops a socket silent for 2 s (`HEARTBEAT_*` in `config.ts`). The phone pings too and retries every 0.5 s until you press Disconnect.
+- A returning phone asks for its old seat. The lobby shows "Player N reconnecting…" and pauses. Scores stay.
+- When it is back: the phone re-syncs, both tap Ready, the round starts over.
+- Check by hand: turn one phone's Wi-Fi off for 3 s mid-round, then on. Tested only with fake phones so far (`DROP=1 npm run fake -- quickDraw`).
+
 ## Not built yet
 Phone-microphone speaker calibration (the delay is a number you set with `-` and `=`; it is saved in
-`server/data/calibration.json`), heartbeat and automatic reconnect, battery in diagnostics, stretch games.
+`server/data/calibration.json`), battery in diagnostics, stretch games.

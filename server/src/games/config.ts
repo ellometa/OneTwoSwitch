@@ -24,6 +24,10 @@ export const ZEN_MISMATCH = 0.2; // flag if final and streamed motion differ by 
 // How long to wait for a slower message before deciding a round
 export const DECIDE_GRACE_MS = 500;
 
+// Heartbeat: the server pings every beat and drops a connection silent for longer than the limit
+export const HEARTBEAT_MS = 1000;
+export const HEARTBEAT_SILENCE_MS = 2000;
+
 // Match flow
 export const COUNTDOWN_MS = 3000;
 export const RESULT_MS = 5000;

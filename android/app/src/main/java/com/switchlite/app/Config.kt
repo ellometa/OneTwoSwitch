@@ -9,6 +9,8 @@ object Config {
     const val SYNC_GAP_MS = 20L
     const val RESYNC_INTERVAL_MS = 5_000L
     const val REPLY_TIMEOUT_MS = 1_000L
+    const val HEARTBEAT_MS = 1_000L // OkHttp pings the server this often and fails the socket if no pong
+    const val RECONNECT_MS = 500L // wait between connection attempts, retried until the user disconnects
     const val KEEP_FRACTION = 0.2
     const val MAX_OFFSET_STEP_NS = 2_000_000L // smoothing: largest jump per re-sync
     const val WARN_UNCERTAINTY_MS = 10.0

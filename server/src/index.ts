@@ -3,8 +3,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { networkInterfaces } from "node:os";
 import { parseArgs } from "node:util";
-import { WebSocketServer } from "ws"; // ws turns TCP_NODELAY on for every socket
-import { FLASH_LEAD_MS, PORT } from "./games/config.ts";
+import { WebSocketServer, type WebSocket } from "ws"; // ws turns TCP_NODELAY on for every socket
+import { FLASH_LEAD_MS, HEARTBEAT_MS, HEARTBEAT_SILENCE_MS, PORT } from "./games/config.ts";
 import type { ClientMessage } from "./protocol.ts";
 import { serverNowNs } from "./timesync.ts";
 import { delayedQueue } from "./fakeDelay.ts";
@@ -54,21 +54,26 @@ const http = createServer((req, res) => {
 });
 
 const wss = new WebSocketServer({ server: http });
+const heard = new Map<WebSocket, number>(); // last time anything arrived from each socket
 
 wss.on("connection", (ws, req) => {
   const from = String(req.socket.remoteAddress);
   console.log(`connected ${from}`);
+  heard.set(ws, serverNowNs());
+  ws.on("pong", () => heard.set(ws, serverNowNs()));
   const inbound = delayedQueue(fakeDelayMs);
   const outbound = delayedQueue(fakeDelayMs);
   const conn: Conn = {
     from,
+    close: () => ws.terminate(),
     send: (m) => {
       const text = JSON.stringify(m);
       outbound(() => ws.send(text));
     },
   };
 
-  ws.on("message", (data) =>
+  ws.on("message", (data) => {
+    heard.set(ws, serverNowNs());
     inbound(() => {
       const t2 = serverNowNs();
       try {
@@ -78,14 +83,25 @@ wss.on("connection", (ws, req) => {
       } catch (err) {
         console.warn(`bad message from ${from}: ${(err as Error).message}`);
       }
-    }),
-  );
+    });
+  });
   ws.on("error", (err) => console.warn(`socket error ${from}: ${err.message}`));
   ws.on("close", () => {
+    heard.delete(ws);
     console.log(`disconnected ${from}`);
     hub.onClose(conn);
   });
 });
+
+setInterval(() => {
+  const now = serverNowNs();
+  for (const ws of wss.clients) {
+    if (now - (heard.get(ws) ?? now) > HEARTBEAT_SILENCE_MS * 1e6) {
+      console.log("silent too long, dropping a connection");
+      ws.terminate();
+    } else ws.ping();
+  }
+}, HEARTBEAT_MS);
 
 setInterval(() => {
   referee.tick();

@@ -23,3 +23,12 @@ export const ZEN_MISMATCH = 0.2; // flag if final and streamed motion differ by 
 
 // How long to wait for a slower message before deciding a round
 export const DECIDE_GRACE_MS = 500;
+
+// Match flow
+export const COUNTDOWN_MS = 3000;
+export const RESULT_MS = 5000;
+export const REPLAY_MS = 2000;
+export const WINS_NEEDED = 2; // best of 3
+export const SPEAKER_DELAY_STEP_MS = 5;
+export const SPEAKER_DELAY_MAX_MS = 300;
+export const ZEN_CALM_SCALE = 15; // TODO(open): motion total where the calm meter hits empty, tune from real runs

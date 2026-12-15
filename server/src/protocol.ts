@@ -1,9 +1,30 @@
-// Source of truth for messages. Mirrored by hand in android/.../net/SyncClient.kt and web/index.html.
+// Source of truth for messages. Mirrored by hand in the Kotlin app (net/SyncClient.kt, GameRunner.kt).
 // All times are integer nanoseconds on a monotonic clock. Server time counts from
 // server start, so it stays well inside JSON's exact-integer range.
+import type { Player } from "./games/types.ts";
+
+export type Game = "quickDraw" | "samurai" | "zen";
+export type Phase = "menu" | "ready" | "countdown" | "round" | "result" | "match";
+
+export interface SyncInfo {
+  device: string;
+  offsetNs: number;
+  bestRttNs: number;
+  jitterNs: number;
+  uncertaintyNs: number;
+  atNs: number; // server time of the report
+}
+
+export type CommandMessage =
+  | { type: "command"; cmd: "pick"; game: Game }
+  | { type: "command"; cmd: "continue" | "restart" | "menu" }
+  | { type: "command"; cmd: "speaker"; deltaMs: number };
 
 export type ClientMessage =
   | { type: "ping"; id: number; t1: number }
+  | { type: "hello"; role: "phone" | "lobby" }
+  | { type: "ready" }
+  | CommandMessage
   | {
       type: "syncReport";
       device: string;
@@ -15,18 +36,56 @@ export type ClientMessage =
   // step 2: scheduled-action test
   | { type: "acted"; atNs: number; actedNs: number } // both in server time
   | { type: "sensorCheck"; deltaNs: number; rateHz: number }
-  // step 3: detected events and dev-mode traces
+  // detected events and dev-mode traces
   | {
       type: "input";
       game: string;
-      kind: string;
+      kind: string; // flick | swing | clap | motion | final
       phoneTimeNs: number;
       serverTimeNs: number;
-      round: number;
+      round: number; // the roundId from the phone message
       value?: number;
     }
   | { type: "trace"; rows: [sensor: string, phoneTimeNs: number, x: number, y: number, z: number][] };
 
+/** What the big screen shows. */
+export interface LobbySnapshot {
+  phase: Phase;
+  game: Game | null;
+  title: string;
+  headline: string;
+  sub: string;
+  scoreUnit: "wins" | "points";
+  scores: [number, number];
+  players: [PlayerView, PlayerView];
+  cueAtNs?: number; // Quick Draw: server time to play the beep
+  countdownEndNs?: number;
+  zen?: { live: [number, number]; endNs: number; calmScale: number };
+  attacker?: Player;
+  speakerDelayMs: number;
+  warnings: string[];
+}
+export interface PlayerView { connected: boolean; ready: boolean; sync?: SyncInfo }
+
+/** What one phone shows and does. */
+export interface PhoneView {
+  type: "phone";
+  mode: Phase;
+  player: Player;
+  text: string;
+  sub?: string;
+  ready?: boolean;
+  game?: Game;
+  roundId?: number;
+  role?: "attacker" | "defender";
+  startNs?: number;
+  endNs?: number;
+}
+
 export type ServerMessage =
   | { type: "pong"; id: number; t1: number; t2: number; t3: number }
-  | { type: "scheduled"; action: "flash"; atNs: number };
+  | { type: "scheduled"; action: "flash"; atNs: number }
+  | { type: "assigned"; player: Player }
+  | { type: "full" }
+  | { type: "state"; snapshot: LobbySnapshot }
+  | PhoneView;

@@ -1,0 +1,133 @@
+import type { Player } from "./games/types.ts";
+import type { ClientMessage, ServerMessage, SyncInfo } from "./protocol.ts";
+import type { Referee } from "./referee.ts";
+import { pong, serverNowNs } from "./timesync.ts";
+
+export interface Conn {
+  from: string;
+  send(m: ServerMessage): void;
+  role?: "phone" | "lobby";
+  player?: Player;
+  device?: string;
+}
+
+const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+const ms = (ns: number) => (ns / 1e6).toFixed(2);
+const INPUT_KINDS = new Set(["flick", "swing", "clap", "motion", "final"]);
+
+/** Knows who is connected, passes messages to the referee and pushes changes to screens. */
+export class Hub {
+  private lobbies = new Set<Conn>();
+  private phones: [Conn?, Conn?] = [];
+  private lastLobby = "";
+  private lastPhone = ["", ""];
+  private lastSync: [SyncInfo?, SyncInfo?] = [];
+
+  constructor(private referee: Referee, private log: (line: string) => void = console.log) {}
+
+  onMessage(conn: Conn, msg: ClientMessage, t2: number) {
+    const who = () => conn.device ?? conn.from;
+    switch (msg.type) {
+      case "ping":
+        if (isNum(msg.id) && isNum(msg.t1)) conn.send(pong(msg, t2));
+        break;
+      case "hello":
+        if (conn.role) break;
+        if (msg.role === "lobby") {
+          conn.role = "lobby";
+          this.lobbies.add(conn);
+          this.lastLobby = ""; // everyone gets a fresh copy, harmless
+        } else if (msg.role === "phone") {
+          const slot = this.phones[0] ? (this.phones[1] ? undefined : 1) : 0;
+          if (slot === undefined) {
+            conn.send({ type: "full" });
+            this.log(`rejected ${conn.from}: both seats taken`);
+            break;
+          }
+          conn.role = "phone";
+          conn.player = (slot + 1) as Player;
+          this.phones[slot] = conn;
+          this.referee.setConnected(conn.player, true);
+          this.lastPhone[slot] = "";
+          conn.send({ type: "assigned", player: conn.player });
+          this.log(`Player ${conn.player} joined from ${conn.from}`);
+        }
+        break;
+      case "ready":
+        if (conn.player) this.referee.ready(conn.player);
+        break;
+      case "command":
+        if (conn.role === "lobby") this.referee.command(msg);
+        break;
+      case "syncReport":
+        conn.device = String(msg.device).slice(0, 60);
+        if (conn.player && [msg.offsetNs, msg.bestRttNs, msg.jitterNs, msg.uncertaintyNs].every(isNum)) {
+          const info = { ...msg, device: conn.device, atNs: serverNowNs() };
+          this.lastSync[conn.player - 1] = info;
+          this.referee.setSync(conn.player, info);
+        }
+        this.log(
+          `sync ${who()}: offset ${ms(msg.offsetNs)} ms, best rtt ${ms(msg.bestRttNs)} ms, ` +
+            `jitter ${ms(msg.jitterNs)} ms, uncertainty ${ms(msg.uncertaintyNs)} ms`,
+        );
+        break;
+      case "acted":
+        this.log(`acted ${who()}: ${ms(msg.actedNs - msg.atNs)} ms after the scheduled time`);
+        break;
+      case "sensorCheck":
+        this.log(`sensors ${who()}: event age ${ms(msg.deltaNs)} ms, ${msg.rateHz.toFixed(0)} Hz`);
+        break;
+      case "input": {
+        const sync = conn.player ? this.lastSync[conn.player - 1] : undefined;
+        const ok = conn.player && INPUT_KINDS.has(msg.kind) && isNum(msg.phoneTimeNs) && isNum(msg.serverTimeNs) &&
+          msg.round === this.referee.roundId() && (msg.value === undefined || isNum(msg.value));
+        // Every judged event is logged with the numbers needed to debug it.
+        this.log(
+          `input P${conn.player ?? "?"} ${msg.game} ${msg.kind} round ${msg.round}${ok ? "" : " (rejected)"}: phone ${msg.phoneTimeNs}, ` +
+            `server ${msg.serverTimeNs}, offset ${sync?.offsetNs}, uncertainty ${sync?.uncertaintyNs}, ` +
+            `arrived ${ms(t2 - msg.serverTimeNs)} ms later`,
+        );
+        if (ok) this.referee.input(conn.player!, { kind: msg.kind, timeNs: msg.serverTimeNs, value: msg.value });
+        break;
+      }
+    }
+    this.flush();
+  }
+
+  onClose(conn: Conn) {
+    this.lobbies.delete(conn);
+    if (conn.player && this.phones[conn.player - 1] === conn) {
+      this.phones[conn.player - 1] = undefined;
+      this.lastSync[conn.player - 1] = undefined;
+      this.referee.setConnected(conn.player, false);
+      this.log(`Player ${conn.player} left`);
+    }
+    this.flush();
+  }
+
+  /** Step 2 test: every phone flashes at the same server time. */
+  scheduleFlash(atNs: number) {
+    for (const p of this.phones) p?.send({ type: "scheduled", action: "flash", atNs });
+    return this.phones.filter(Boolean).length;
+  }
+
+  /** Sends screens whatever changed since last time. */
+  flush() {
+    const snapshot = JSON.stringify(this.referee.snapshot());
+    if (snapshot !== this.lastLobby) {
+      this.lastLobby = snapshot;
+      const message = { type: "state", snapshot: JSON.parse(snapshot) } as const;
+      for (const l of this.lobbies) l.send(message);
+    }
+    for (const p of [1, 2] as const) {
+      const conn = this.phones[p - 1];
+      if (!conn) continue;
+      const view = this.referee.phoneView(p);
+      const text = JSON.stringify(view);
+      if (text !== this.lastPhone[p - 1]) {
+        this.lastPhone[p - 1] = text;
+        conn.send(view);
+      }
+    }
+  }
+}

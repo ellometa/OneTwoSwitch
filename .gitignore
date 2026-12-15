@@ -25,3 +25,4 @@ captures/
 /CLAUDE.md
 /KICKOFF_PROMPT.md
 .claude/
+server/data/

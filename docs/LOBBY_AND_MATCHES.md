@@ -1,0 +1,31 @@
+# Lobby, match flow and fake phones
+
+## Run it
+    cd server && npm start
+
+- Big screen: open `http://<mac-ip>:8080/lobby` full screen and press any key once (this turns on sound).
+- Phones: the same address without `/lobby`, then install the app as before.
+- Keys on the lobby page: `1` Quick Draw, `2` Samurai, `3` Zen, `Space` continue, `R` restart the round
+  (undoes a counted round too), `Esc` menu, `D` diagnostics, `-` and `=` change the speaker delay by 5 ms.
+
+## Play without phones
+With the server running, in another terminal:
+
+    cd server && npm run fake -- quickDraw      # or samurai, zen
+
+Two pretend phones with their own clocks sync, tap Ready and play a whole match, so you can watch the lobby.
+
+## Rules the code uses
+Quick Draw and Zen are best of 3. Samurai is 4 rounds, each player defends twice, then extra pairs of
+rounds until the totals differ. Both phones tap Ready each round, a 3-2-1 countdown follows, results
+move on after 5 s (a replay after 2 s). If a phone drops during a round, the round is cancelled and
+scores stay.
+
+## Open choices (marked TODO(open) in the code)
+- Samurai counts only the first clap of a round.
+- Nobody flicking for 3 s, or no swing for 6 s, replays the round.
+- Zen calm meter scale (`ZEN_CALM_SCALE`) is a guess until real runs.
+
+## Not built yet
+Phone-microphone speaker calibration (the delay is a number you set with `-` and `=`; it is saved in
+`server/data/calibration.json`), heartbeat and automatic reconnect, battery in diagnostics, stretch games.

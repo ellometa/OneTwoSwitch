@@ -32,7 +32,7 @@ class FakePhone {
     this.ws.onclose = () => setTimeout(() => this.open(), 500);
   }
   now = () => performance.now() * MS + this.base; // phone time
-  send = (m: object) => this.ws.send(JSON.stringify(m));
+  send = (m: object) => this.ws.readyState === WebSocket.OPEN && this.ws.send(JSON.stringify(m)); // dropped while reconnecting, like a real phone
 
   private pending = new Map<number, (m: Extract<ServerMessage, { type: "pong" }>, t4: number) => void>();
 
@@ -65,7 +65,10 @@ class FakePhone {
     else if (m.type === "phone") this.onView(m);
   }
 
+  private zenTimer?: ReturnType<typeof setInterval>;
+
   onView(v: PhoneView) {
+    clearInterval(this.zenTimer); // a new screen cancels the old round's motion stream
     if (v.mode === "ready" && !v.ready) setTimeout(() => this.send({ type: "ready" }), 300);
     if (v.mode !== "round") return;
     const start = v.startNs!;
@@ -93,14 +96,14 @@ class FakePhone {
       }
     } else {
       let total = 0;
-      const timer = setInterval(() => {
+      const timer = (this.zenTimer = setInterval(() => {
         const t = this.now() + this.offset;
         total += this.motionRate * 0.1 * (1 + gauss() * 0.3);
         if (t >= v.endNs!) {
           clearInterval(timer);
           this.emit(v, "final", t, total);
         } else this.emit(v, "motion", t, total);
-      }, 100);
+      }, 100));
     }
   }
 }

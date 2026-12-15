@@ -55,7 +55,7 @@ class GameRunner(
     private var clap = ClapDetector()
     private var meter = MotionMeter()
     private var swung = false
-    private var shot = false // Quick Draw: one shot per round, whether button or flick
+    private var shot = false // Quick Draw: one shot per round
     private var nextMotionNs = 0L
     private val samples = ArrayList<DoubleArray>()
     private val events = ArrayList<ReplayEvent>()
@@ -99,7 +99,7 @@ class GameRunner(
         events.clear()
     }
 
-    /** A volume button press fires in Quick Draw, like a flick. [tNs] is on the elapsedRealtimeNanos clock. */
+    /** A volume button press is the Quick Draw shot. [tNs] is on the elapsedRealtimeNanos clock. */
     @Synchronized
     fun onButton(tNs: Long): Boolean { // true when the press counted as a shot
         val r = round ?: return false
@@ -130,11 +130,7 @@ class GameRunner(
                     val spin = magnitude((x - b[0]).toFloat(), (y - b[1]).toFloat(), (z - b[2]).toFloat())
                     samples += doubleArrayOf((tNs + offset - r.startNs) / 1e6, spin.toDouble(), deg)
                 }
-                flick.onSample(tNs, size)?.takeUnless { shot }?.let {
-                    shot = true // pressing the button jolts the phone too: the first of the two is the shot
-                    events += ReplayEvent("flick", (tNs + offset - r.startNs) / 1e6, deg)
-                    send("flick", deg)
-                }
+                // No flick shots: the volume button is the trigger. (Pressing it jolts the gyro and would count twice.)
             }
             "samurai" ->
                 if (r.role == "attacker") {

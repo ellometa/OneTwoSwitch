@@ -14,11 +14,11 @@ class GameRunnerTest {
         PhoneView("round", 1, "", null, false, game, 7, role, endNs)
 
     @Test
-    fun quickDrawFlickIsStampedInServerTime() {
+    fun aGyroFlickIsNotAShotInQuickDraw() {
         runner.onPhone(round("quickDraw"))
         runner.onSample(true, 0, 0f, 0f, 0f)
         runner.onSample(true, 5 * ms, 12f, 0f, 0f)
-        assertEquals(listOf("quickDraw flick r7 phone=5 server=1005"), sent)
+        assertEquals(emptyList<String>(), sent)
     }
 
     @Test
@@ -44,7 +44,8 @@ class GameRunnerTest {
         r.onSample(true, 0, 0f, 0f, 0f)
         r.onSample(true, 5 * ms, 0f, 0f, 0f) // under 9.5 ms after the last row: skipped
         r.onGravity(0f, 0f, 9.8f) // level
-        r.onSample(true, 12 * ms, 12f, 0f, 0f) // a flick
+        r.onSample(true, 12 * ms, 12f, 0f, 0f) // gyro motion is only drawn, never a shot
+        r.onGravity(0f, 0f, 9.8f)
         r.onButton(20 * ms)
         r.onPhone(round("quickDraw").copy(mode = "result"))
         r.onPhone(round("quickDraw").copy(mode = "result")) // sent only once
@@ -53,16 +54,16 @@ class GameRunnerTest {
         assertEquals(-90.0, rows[0][2], 0.01)
         assertEquals(12.0, rows[1][0], 0.001) // ms from the round start, server time
         assertEquals(12.0, rows[1][1], 0.001) // spin speed
-        assertEquals(listOf("flick" to 12.0), events.map { it.kind to it.tMs }) // the later button press is not a second shot
+        assertEquals(listOf("button" to 20.0), events.map { it.kind to it.tMs })
         assertEquals(0.0, events[0].deg!!, 0.01)
     }
 
     @Test
-    fun oneShotPerRoundEvenIfTheButtonPressJoltsTheGyro() {
+    fun oneShotPerRoundAndTheButtonPressJoltIsIgnored() {
         runner.onPhone(round("quickDraw").copy(startNs = 1000 * ms))
         assertEquals(true, runner.onButton(9 * ms))
         runner.onSample(true, 0, 0f, 0f, 0f)
-        runner.onSample(true, 12 * ms, 12f, 0f, 0f) // the jolt crosses the flick threshold
+        runner.onSample(true, 12 * ms, 12f, 0f, 0f) // the jolt from the press
         assertEquals(false, runner.onButton(30 * ms)) // a second press does nothing, no second click
         assertEquals(listOf("quickDraw flick r7 phone=9 server=1009"), sent)
         sent.clear()

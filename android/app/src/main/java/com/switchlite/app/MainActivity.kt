@@ -2,6 +2,8 @@ package com.switchlite.app
 
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -69,6 +71,17 @@ class MainActivity : ComponentActivity() {
             }
             "full" -> status = "Both player seats are taken"
         }
+    }
+
+    /** Volume keys act as a trigger and never change the volume. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN && event.keyCode != KeyEvent.KEYCODE_VOLUME_UP) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            // Key times use the uptime clock; shift them onto the elapsedRealtime clock the offset belongs to.
+            val shift = SystemClock.elapsedRealtimeNanos() - SystemClock.uptimeMillis() * 1_000_000L
+            runner.onButton(event.eventTime * 1_000_000L + shift)
+        }
+        return true
     }
 
     override fun onResume() {

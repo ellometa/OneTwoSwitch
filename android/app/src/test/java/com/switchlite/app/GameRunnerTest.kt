@@ -22,6 +22,18 @@ class GameRunnerTest {
     }
 
     @Test
+    fun volumeButtonFiresQuickDrawOnly() {
+        runner.onButton(3 * ms) // no round yet
+        runner.onPhone(round("quickDraw"))
+        runner.onButton(9 * ms)
+        assertEquals(listOf("quickDraw flick r7 phone=9 server=1009"), sent)
+        sent.clear()
+        runner.onPhone(round("zen").copy(roundId = 8))
+        runner.onButton(9 * ms)
+        assertEquals(emptyList<String>(), sent)
+    }
+
+    @Test
     fun samuraiAttackerSwingsAndDefenderClaps() {
         runner.onPhone(round("samurai", "attacker"))
         runner.onSample(false, 0, 0f, 0f, 0f)

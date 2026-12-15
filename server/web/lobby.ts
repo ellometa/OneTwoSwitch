@@ -174,6 +174,14 @@ addEventListener("keydown", (e) => {
   }
 });
 addEventListener("click", unlock);
+// The same commands as the keys, for when the keyboard does not reach the page.
+for (const b of document.querySelectorAll<HTMLButtonElement>("#buttons button")) {
+  b.addEventListener("click", () => {
+    const cmd = KEYS[b.dataset.key!];
+    if (cmd) send({ type: "command", ...cmd });
+    b.blur(); // so Space does not click this button again
+  });
+}
 
 // ---- motion replay: each phone drawn as a pendulum. It hangs down at rest and swings up to aim, with the hit zone shaded ----
 type Replay = { player: number; round: number; cueMs: number | null; coneDeg: number; samples: number[][]; events: ReplayEvent[] };

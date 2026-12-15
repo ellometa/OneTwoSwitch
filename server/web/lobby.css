@@ -31,6 +31,8 @@ body.zen .meter { visibility: visible; }
 body.win1 #headline { color: var(--p1); }
 body.win2 #headline { color: var(--p2); }
 footer { padding: 12px 24px; color: var(--muted); font-size: 16px; }
+#buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+#buttons button { font: inherit; font-size: 18px; padding: 8px 14px; background: #2a2e38; color: var(--text); border: 0; border-radius: 6px; cursor: pointer; }
 #warn { color: var(--warn); font-size: 22px; min-height: 1.4em; }
 #diag { white-space: pre-wrap; position: fixed; inset: 10% 10%; background: #000d; padding: 24px; font-size: 20px; overflow: auto; }
 #sound { position: fixed; top: 0; right: 0; background: var(--warn); padding: 8px 16px; font-size: 18px; }

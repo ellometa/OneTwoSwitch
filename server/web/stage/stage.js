@@ -20,16 +20,22 @@ export const emptyState = () => ({
   attacker: 0, // Samurai: 1 or 2 while a round runs, else 0
 });
 
-export function createStage(canvas) {
+export function createStage(canvas, { maxFps = kit.PERF.maxFps } = {}) {
   const { renderer, render, stats } = createRenderer(canvas);
   const built = {}; // scenes are built once, on first use
   let game = "quickDraw";
   let state = emptyState();
   let last = performance.now();
+  const scene = (name) => (built[name] ??= SCENES[name](kit, renderer));
+  // build and compile the other games while idle, so switching games does not stutter
+  setTimeout(() => {
+    for (const name of Object.keys(SCENES)) if (name !== game) renderer.compileAsync(scene(name).scene, scene(name).camera);
+  }, 1500);
   renderer.setAnimationLoop((now) => {
+    if (now - last < 1000 / maxFps - 2) return; // no need to draw a backdrop faster on a 120 Hz screen
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    const s = (built[game] ??= SCENES[game](kit, renderer));
+    const s = scene(game);
     s.update(dt, state, now / 1000);
     render(s.scene, s.camera);
   });

@@ -210,6 +210,16 @@ function overcastSky() {
   );
 }
 
+/** Performance knobs for the backdrop. */
+export const PERF = {
+  maxFps: 60,
+  maxPixels: 1.7e6, // drawn pixels per frame; the browser scales up to the screen
+  msaa: 4,
+  aoScale: 0.5, // ambient occlusion is soft, so it can be computed at half size
+  aoSamples: 8,
+  shadowEvery: 3, // frames between shadow map redraws
+};
+
 /** A scene already lit by the overcast sky, with haze and one soft shadow. */
 export function overcastScene(renderer, { fog = 0.018, sun = 2.0 } = {}) {
   const scene = new THREE.Scene();
@@ -225,48 +235,56 @@ export function overcastScene(renderer, { fog = 0.018, sun = 2.0 } = {}) {
   const light = new THREE.DirectionalLight(0xeef1f6, sun);
   light.position.set(-4, 9, 5);
   light.castShadow = true;
-  light.shadow.mapSize.set(2048, 2048);
+  light.shadow.mapSize.set(1536, 1536);
   light.shadow.radius = 8;
-  light.shadow.blurSamples = 16;
+  light.shadow.blurSamples = 8;
   light.shadow.bias = -0.0004;
   Object.assign(light.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 30 });
   scene.add(light);
   return scene;
 }
 
-/** Renderer with ambient occlusion. Drops resolution by itself if frames get slow. */
+/** Renderer with ambient occlusion, held to a pixel budget. Drops resolution further by itself if frames get slow. */
 export function createRenderer(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  // no canvas antialiasing: the composer's own target is multisampled instead
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.VSMShadowMap;
+  renderer.shadowMap.autoUpdate = false; // otherwise it is redrawn twice a frame (colour pass and occlusion pass)
   const composer = new EffectComposer(renderer);
+  composer.renderTarget1.samples = composer.renderTarget2.samples = PERF.msaa;
   const renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
   const ao = new GTAOPass(renderPass.scene, renderPass.camera);
-  ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1, samples: 12 });
+  ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1, samples: PERF.aoSamples });
   ao.blendIntensity = 1;
   composer.addPass(renderPass);
   composer.addPass(ao);
   composer.addPass(new OutputPass());
 
-  let ratio = Math.min(devicePixelRatio, 2), slow = 0, frames = 0, since = performance.now();
-  const stats = { fps: 0, ratio, calls: 0, triangles: 0 };
+  let scale = 1, slow = 0, frames = 0, tick = 0, since = performance.now();
+  const stats = { fps: 0, ratio: 1, calls: 0, triangles: 0 };
   function resize(camera) {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
+    const ratio = Math.min(devicePixelRatio, Math.sqrt(PERF.maxPixels / (w * h))) * scale;
+    stats.ratio = Math.round(ratio * 100) / 100;
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
     composer.setPixelRatio(ratio);
     composer.setSize(w, h);
+    ao.setSize(Math.round(w * ratio * PERF.aoScale), Math.round(h * ratio * PERF.aoScale));
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
   let lastSize = "";
   function render(scene, camera) {
-    const key = `${canvas.clientWidth}x${canvas.clientHeight}@${ratio}:${camera.uuid}`;
-    if (key !== lastSize) (lastSize = key), resize(camera);
+    const key = `${canvas.clientWidth}x${canvas.clientHeight}@${scale}x${devicePixelRatio}:${camera.uuid}`;
+    const changed = key !== lastSize;
+    if (changed) (lastSize = key), resize(camera);
     renderPass.scene = ao.scene = scene;
     renderPass.camera = ao.camera = camera;
+    renderer.shadowMap.needsUpdate = changed || tick++ % PERF.shadowEvery === 0;
     renderer.info.autoReset = false;
     renderer.info.reset();
     composer.render();
@@ -276,9 +294,8 @@ export function createRenderer(canvas) {
       stats.fps = Math.round((frames * 1000) / (now - since));
       stats.calls = renderer.info.render.calls;
       stats.triangles = renderer.info.render.triangles;
-      slow = stats.fps < 45 ? slow + 1 : 0;
-      if (slow >= 3 && ratio > 0.75) (ratio = Math.max(0.75, ratio - 0.25)), (slow = 0);
-      stats.ratio = ratio;
+      slow = stats.fps < 45 && now - since < 1500 ? slow + 1 : 0; // a long gap means a hidden page, not a slow one
+      if (slow >= 3 && scale > 0.6) (scale -= 0.15), (slow = 0);
       frames = 0;
       since = now;
     }

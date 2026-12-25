@@ -59,3 +59,7 @@ footer { padding: 12px 24px; color: var(--muted); font-size: 16px; }
 /* the replay and the small print move to the bottom of the centre column, clear of the big type */
 .typed #center { align-self: end; }
 #diag, #sound { z-index: 3; }
+/* scores sit in the top corners so the hero props below them stay visible */
+.player { align-self: start; padding: 10px 8px; }
+.player .score { font-size: 80px; }
+.player h2 { font-size: 30px; }

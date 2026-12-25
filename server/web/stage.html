@@ -13,7 +13,7 @@
   for (const k of ["winnerSide", "countdown", "cueAge", "attacker"]) if (q.has(k)) state[k] = Number(q.get(k));
   for (const k of ["calm", "aim"]) if (q.has(k)) state[k] = q.get(k).split(",").map(Number);
   if (q.has("shot")) state.shot = q.get("shot").split(",").map((s) => (s === "hit" || s === "miss" ? { age: Number(q.get("age") ?? 0.3), hit: s === "hit" } : null));
-  const stage = createStage(document.getElementById("stage"));
+  const stage = createStage(document.getElementById("stage"), { maxFps: Number(q.get("maxFps") ?? 60) });
   stage.set(q.get("game") ?? "quickDraw", state);
   // &say=DRAW!&kind=cue previews the kinetic type over the scene
   if (q.has("say")) {

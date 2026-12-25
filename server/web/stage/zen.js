@@ -76,9 +76,9 @@ export default function create(kit, renderer) {
   // ---------- water ----------
   const fogU = THREE.UniformsLib.fog;
   const water = new Reflector(new THREE.PlaneGeometry(36, 30), {
-    textureWidth: 1024,
-    textureHeight: 576,
-    multisample: 2,
+    textureWidth: 640,
+    textureHeight: 360,
+    multisample: 0,
     shader: {
       name: "ZenWater",
       uniforms: {
@@ -135,8 +135,8 @@ export default function create(kit, renderer) {
   water.rotation.x = -Math.PI / 2;
   water.position.set(0, 0, -7);
   const waterU = water.material.uniforms;
-  // the ambient occlusion pass draws the scene a second time; reflect only once per frame
-  let reflect = true;
+  // the ambient occlusion pass draws the scene a second time, and still water changes slowly: reflect every other frame
+  let reflect = true, frame = false;
   const mirror = water.onBeforeRender;
   water.onBeforeRender = (...args) => {
     if (!reflect) return;
@@ -444,7 +444,7 @@ export default function create(kit, renderer) {
   }
 
   function update(dt, state, time) {
-    reflect = true;
+    reflect = (frame = !frame);
     if (camera.aspect !== aspect) {
       aspect = camera.aspect;
       const depth = Math.hypot(CAM[1] - 1, CAM[2] - HERO_Z);

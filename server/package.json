@@ -13,6 +13,7 @@
     "soak": "tsx tools/soak.ts"
   },
   "dependencies": {
+    "three": "0.180.0",
     "ws": "^8.23.2"
   },
   "devDependencies": {

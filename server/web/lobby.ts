@@ -76,6 +76,85 @@ function cueAt(serverNs: number) {
   }, Math.max(0, targetMs - performance.now()));
 }
 
+// ---- 3D backdrop and kinetic type. Decoration only: if it fails to load, the plain lobby still works ----
+let stage: { set(game: string | null, state: object): void } | undefined;
+let type: { say(text: string, o: { kind: string; color?: string }): void; clear(): void } | undefined;
+const said: Record<string, string> = {};
+let resultAt = 0;
+let lastGame = "quickDraw";
+
+const load = (path: string) => import(path); // a variable path: these are served files, not TypeScript modules
+load("/stage/stage.js")
+  .then((m) => (stage = m.createStage($("stage"))))
+  .catch((e) => console.warn("3D stage off:", e));
+load("/stage/type.js")
+  .then((m) => {
+    type = m.createType?.(document.body);
+    if (type) document.documentElement.classList.add("typed");
+  })
+  .catch((e) => console.warn("kinetic type off:", e));
+
+/** Show a piece of text once, when it changes. */
+function say(kind: string, text: string, color?: string) {
+  if (said[kind] === text) return;
+  said[kind] = text;
+  type?.say(text, { kind, color }); // empty text removes it
+}
+
+/** Called often: turns the server's snapshot into what the scene and the type show. */
+function decorate() {
+  if (!snap) return;
+  const s = snap;
+  const now = nowNs() + offsetNs;
+  if (s.phase !== "result" && s.phase !== "match") resultAt = 0;
+  else resultAt ||= performance.now();
+  const age = resultAt ? (performance.now() - resultAt) / 1000 : 0;
+  const named = Number(/Player (\d)/.exec(s.headline)?.[1] ?? 0);
+  const winnerSide = resultAt && named ? s.pair.indexOf(named as 1) + 1 : 0;
+  const sideColor = (side: number) => css(`--p${s.pair[side]}`);
+  const count = s.countdownEndNs === undefined ? null : (s.countdownEndNs - now) / 1e9;
+  const cueAge = s.phase === "round" && s.cueAtNs !== undefined && now >= s.cueAtNs ? (now - s.cueAtNs) / 1e9 : null;
+
+  const aim: (number | null)[] = [null, null];
+  const shot: ({ age: number; hit: boolean } | null)[] = [null, null];
+  if (replayStart !== undefined) {
+    for (const i of [0, 1]) {
+      const mine = replays.find((r) => r.player === s.pair[i]);
+      if (!mine) continue;
+      aim[i] = rowAt(mine.samples, replayTime)[2];
+      const fired = mine.events.find((e) => replayTime >= e.t && replayTime - e.t < 900);
+      if (fired) shot[i] = { age: (replayTime - fired.t) / 1000, hit: fired.deg === undefined || inCone(fired.deg, mine.coneDeg) };
+    }
+  }
+  let attacker = s.attacker ? s.pair.indexOf(s.attacker) + 1 : 0;
+  const points = /scores (\d+)/.exec(s.headline)?.[1];
+  if (s.game === "samurai" && resultAt && points !== undefined && winnerSide) {
+    attacker = 3 - winnerSide; // the one who scored was defending
+    if (age < 1.5) shot[winnerSide - 1] = { age, hit: Number(points) > 0 };
+  }
+
+  lastGame = s.game ?? lastGame;
+  stage?.set(lastGame, {
+    phase: s.phase,
+    colors: [sideColor(0), sideColor(1)],
+    winnerSide,
+    countdown: count,
+    cueAge,
+    aim,
+    shot,
+    calm: [0, 1].map((i) => (s.zen ? Math.max(0, 1 - s.zen.live[i] / s.zen.calmScale) : 1)),
+    attacker,
+  });
+
+  const verdict = (s.phase === "result" || s.phase === "match") && named > 0;
+  say(verdict ? "verdict" : "title", s.headline, verdict ? css(`--p${named}`) : undefined);
+  say(verdict ? "title" : "verdict", ""); // never both at once
+  say("sub", replayStart === undefined ? s.sub : ""); // the replay needs that space
+  say("count", count === null || count <= 0 ? "" : String(Math.ceil(count)));
+  say("cue", cueAge === null ? "" : s.game === "samurai" ? "SWING!" : "DRAW!");
+}
+setInterval(decorate, 33);
+
 // ---- screen ----
 let lastCue: number | undefined;
 
@@ -195,6 +274,7 @@ let replays: Replay[] = [];
 let replayStart: number | undefined;
 let replayTimer = 0;
 let replayFrame = 0;
+let replayTime = 0; // where the replay playhead is, ms from the round start
 let window0 = 0;
 let window1 = 0;
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -265,7 +345,7 @@ function drawReplay() {
   const cycle = span * 3 + 800; // once at full speed, once at half speed, then a short rest
   const e = (performance.now() - replayStart) % cycle;
   const half = e >= span; // second pass
-  const t = window0 + Math.min(span, half ? (e - span) / 0.5 : e);
+  const t = (replayTime = window0 + Math.min(span, half ? (e - span) / 0.5 : e));
   const label = half ? ((e - span) / 0.5 > span ? "" : "HALF SPEED") : "FULL SPEED";
   for (const n of [1, 2]) drawPhone(n, t, label);
   drawTimeline(t, label);

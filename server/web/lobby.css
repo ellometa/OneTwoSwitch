@@ -13,6 +13,16 @@
 * { box-sizing: border-box; }
 body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-family: var(--font); }
 body.flash { background: #fff; }
+/* the 3D backdrop sits behind everything; text gets a shadow or a panel so it reads against sky and mud */
+#stage { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; display: block; }
+body.flash::after { content: ""; position: fixed; inset: 0; background: #fff; opacity: 0.7; pointer-events: none; }
+#title, #center, .player, footer { text-shadow: 0 2px 6px #000c; }
+.player { background: linear-gradient(#0e0b0899, #0e0b0833); border-radius: 0 0 10px 10px; width: 100%; max-width: 300px; justify-self: center; }
+.typed #title { font-size: 22px; }
+#p1 { justify-self: start; }
+#p2 { justify-self: end; }
+footer { background: #0e0b08b3; }
+#title, footer, .chip, #sub, #series, #watch, .info { color: #d6d3cc; }
 #title { padding: 16px 24px; font-size: 28px; color: var(--muted); }
 main { flex: 1; display: grid; grid-template-columns: 1fr 2fr 1fr; align-items: center; gap: 16px; padding: 0 24px; }
 .player { text-align: center; padding: 24px 8px; border-top: 8px solid var(--c); }
@@ -44,3 +54,8 @@ footer { padding: 12px 24px; color: var(--muted); font-size: 16px; }
 .view { width: 100%; max-width: 340px; margin-top: 12px; }
 .info { font-size: 20px; color: var(--muted); min-height: 1.4em; }
 #timeline { width: 100%; margin-top: 16px; }
+/* the kinetic type draws these; keep them for screen readers but out of sight */
+.typed #headline, .typed #sub, .typed #count { position: absolute; clip-path: inset(50%); white-space: nowrap; }
+/* the replay and the small print move to the bottom of the centre column, clear of the big type */
+.typed #center { align-self: end; }
+#diag, #sound { z-index: 3; }

@@ -106,6 +106,7 @@ function render(s: LobbySnapshot) {
   $("series").textContent = s.series.total > 1 && s.game ? `Round-robin: match ${Math.min(s.series.index + 1, s.series.total)} of ${s.series.total}` : "";
   $("warn").textContent = s.warnings.join("   ");
   if (s.phase !== "result") stopReplay();
+  for (const b of document.querySelectorAll<HTMLButtonElement>("#buttons button")) b.hidden = !b.dataset.phases!.split(" ").includes(s.phase);
   renderDiag(s);
 }
 

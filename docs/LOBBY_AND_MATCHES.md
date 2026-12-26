@@ -7,7 +7,8 @@
    Pairs go 1v2, 1v3, 2v3, so the judge is 3, then 2, then 1. In the menu the host phone shows the screen.
 3. The judge's volume buttons set the beep volume. Speaker delay is under Settings on the judge screen.
 4. The host phone runs the game even while its owner plays. Closing the app there ends it for everyone.
-5. On Android 17 or later, allow "find devices on the local network" when asked, or others cannot join.
+5. **Setup** (top right, or bottom right on the judge screen) has Host, Join and Leave at any time between rounds.
+6. On Android 17 or later, allow "find devices on the local network" when asked, or others cannot join.
 
 The app packs the lobby page from `server/web`, so building it needs Node and `npm install` in `server/`.
 

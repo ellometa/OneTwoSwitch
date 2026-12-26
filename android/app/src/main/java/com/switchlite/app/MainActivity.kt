@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var debug: DebugSession
     private var updateText by mutableStateOf<String?>(null)
     private val updater = Updater(this) { updateText = it }
-    private var host = ""
+    private var host by mutableStateOf("") // "" while not in a game
     private var server: HostServer? = null // set while this phone is the referee
     private var hostIp by mutableStateOf<String?>(null)
     private val vibrator by lazy { getSystemService(Vibrator::class.java) }
@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
         fun connect(ip: String) {
             if (ip != LOOPBACK) {
                 stopHosting()
-                prefs.edit().putString("ip", ip).apply()
+                prefs.edit().putString("ip", ip).putBoolean("rejoin", true).apply()
             }
             host = ip
             sync.connect(ip)
@@ -82,9 +82,21 @@ class MainActivity : ComponentActivity() {
         fun startHosting() {
             stopHosting()
             server = HostServer(this) { error -> runOnUiThread { status = error; stopHosting() } }.also { it.start() }
-            hostIp = hostAddresses().joinToString(" or ").ifEmpty { "(turn the hotspot on)" }
+            hostIp = addressText()
             // the server needs a moment to listen; the client retries by itself if it is not up yet
             connect(LOOPBACK)
+            prefs.edit().putBoolean("rejoin", false).apply() // next launch starts at the Join screen, not the old address
+        }
+        fun leave() {
+            sync.close()
+            stopHosting()
+            host = ""
+            phoneView = null
+            estimate = null
+            updateText = null
+            status = "Not connected"
+            runner.stop()
+            prefs.edit().putBoolean("rejoin", false).apply()
         }
         setContent {
             AppScreen(
@@ -93,13 +105,17 @@ class MainActivity : ComponentActivity() {
                 onReady = { sync.send(JSONObject().put("type", "ready")) },
                 onConnect = ::connect,
                 onHost = ::startHosting,
+                onLeave = ::leave,
+                connected = host.isNotEmpty(),
                 hostIp = hostIp,
                 judgeServer = host,
                 join = hostIp ?: host,
             )
         }
-        if (prefs.contains("ip")) connect(savedIp) // connected once before: no typing needed
+        if (prefs.contains("ip") && prefs.getBoolean("rejoin", true)) connect(savedIp) // no typing needed, unless the player left
     }
+
+    private fun addressText() = hostAddresses().joinToString(" or ").ifEmpty { "(turn the hotspot on)" }
 
     private fun stopHosting() {
         server?.shutdown()
@@ -134,6 +150,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (server != null) hostIp = addressText() // the hotspot may have been switched on in Settings just now
         debug.start()
     }
 

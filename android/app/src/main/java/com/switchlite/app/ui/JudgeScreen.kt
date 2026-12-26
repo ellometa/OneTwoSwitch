@@ -18,10 +18,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,7 +49,7 @@ private const val PAGE_HOST = "judge.switchlite.local" // never looked up: every
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun JudgeScreen(server: String, join: String) {
+fun JudgeScreen(server: String, join: String, onSetup: () -> Unit) {
     val activity = LocalContext.current as Activity
     var announce by remember { mutableStateOf(true) }
     DisposableEffect(Unit) {
@@ -65,7 +67,7 @@ fun JudgeScreen(server: String, join: String) {
         announce = false
     }
     Box(Modifier.fillMaxSize().background(ComposeColor.Black)) {
-        AndroidView(
+        key(join) { AndroidView( // a new address (hotspot switched on) reloads the page
             modifier = Modifier.fillMaxSize(),
             factory = { context ->
                 WebView(context).apply {
@@ -87,7 +89,11 @@ fun JudgeScreen(server: String, join: String) {
                 }
             },
             onRelease = { it.destroy() },
-        )
+        ) }
+        // the way out of the big screen: bottom right is the one corner the page leaves empty
+        TextButton(onClick = onSetup, modifier = Modifier.align(Alignment.BottomEnd)) {
+            Text("☰ Setup", color = ComposeColor.White, fontSize = 16.sp, modifier = Modifier.background(ComposeColor(0xB0000000)).padding(horizontal = 10.dp, vertical = 4.dp))
+        }
         if (announce) Text(
             "You are the judge. Set this phone down.",
             color = ComposeColor.White, fontSize = 22.sp, fontWeight = FontWeight.Bold,

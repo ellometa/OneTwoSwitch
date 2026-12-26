@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -59,6 +60,8 @@ fun AppScreen(
     onReady: () -> Unit,
     onConnect: (String) -> Unit,
     onHost: () -> Unit,
+    onLeave: () -> Unit,
+    connected: Boolean, // trying or connected: there is something to leave
     hostIp: String?, // what others type when this phone hosts, null when it does not
     judgeServer: String, // where the judge screen connects
     join: String,
@@ -85,7 +88,7 @@ fun AppScreen(
 
     if (phoneView?.judge == true && !setup) {
         BackHandler { setup = true }
-        JudgeScreen(judgeServer, join)
+        JudgeScreen(judgeServer, join, onSetup = { setup = true })
         return
     }
 
@@ -97,7 +100,16 @@ fun AppScreen(
                     Page {
                         TextButton(onClick = { setup = false }) { Text("← Back", fontSize = 20.sp) }
                         Text("Setup", fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                        address()
+                        // every way of getting into or out of a game, in one place
+                        if (hostIp != null) Text("This phone is hosting. Others type $hostIp", fontSize = 18.sp)
+                        if (connected) OutlinedButton(onClick = { setup = false; onLeave() }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (hostIp != null) "Stop hosting (ends the game for everyone)" else "Leave this game")
+                        }
+                        if (hostIp == null) {
+                            Button(onClick = { setup = false; onHost() }, modifier = Modifier.fillMaxWidth()) { Text("Host a game on this phone", fontSize = 20.sp) }
+                            Text("Or join another phone or a laptop:")
+                            address() // not while hosting: Connect would end everyone's game
+                        }
                         SetupTools(wifiBound, estimate, debug)
                     }
                 }

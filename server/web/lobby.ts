@@ -411,7 +411,7 @@ function drawPhone(n: number, t: number, label: string) {
   const tip = (deg: number) => [px + dir * Math.cos((deg * Math.PI) / 180) * len, py - Math.sin((deg * Math.PI) / 180) * len];
   const now = rowAt(mine.samples, t);
   // hit zone: a wedge of +-cone degrees around level
-  g.fillStyle = "rgba(34,197,94,0.18)";
+  g.fillStyle = "rgba(34,197,94,0.32)";
   g.beginPath();
   g.moveTo(px, py);
   for (let d = -mine.coneDeg; d <= mine.coneDeg; d += 2.5) g.lineTo(tip(d)[0], tip(d)[1]);
@@ -446,7 +446,7 @@ function drawPhone(n: number, t: number, label: string) {
   g.globalAlpha = 1;
   const [tx, ty] = tip(now[2]);
   g.strokeStyle = color;
-  g.lineWidth = 10;
+  g.lineWidth = 14;
   g.beginPath();
   g.moveTo(px, py);
   g.lineTo(tx, ty);
@@ -474,7 +474,7 @@ function drawPhone(n: number, t: number, label: string) {
     g.globalAlpha = 1;
   }
   g.font = "16px system-ui";
-  g.fillStyle = css("--muted");
+  g.fillStyle = css("--text");
   g.textAlign = "left";
   g.fillText(`${now[2].toFixed(0)}° from level   spin ${now[1].toFixed(1)} rad/s`, 8, cv.height - 28);
   g.fillText(label, 8, cv.height - 8);
@@ -488,10 +488,10 @@ function drawTimeline(t: number, label: string) {
   const x = (ms: number) => left + ((ms - window0) / (window1 - window0)) * (right - left);
   const y = (deg: number) => bottom - ((deg + 90) / 180) * (bottom - top); // -90 hanging, 0 level, +90 straight up
   const cone = replays[0]?.coneDeg ?? 22.5;
-  g.fillStyle = "rgba(34,197,94,0.18)"; // the hit zone as a band
+  g.fillStyle = "rgba(34,197,94,0.32)"; // the hit zone as a band
   g.fillRect(left, y(cone), right - left, y(-cone) - y(cone));
   g.font = "16px system-ui";
-  g.fillStyle = css("--muted");
+  g.fillStyle = css("--text");
   g.textAlign = "left";
   g.fillText("level", left + 4, y(0) - 4);
   g.fillText("hanging", left + 4, bottom - 4);
@@ -516,7 +516,7 @@ function drawTimeline(t: number, label: string) {
     if (!r) continue;
     g.strokeStyle = css(`--p${seatOf(n)}`);
     g.fillStyle = css(`--p${seatOf(n)}`);
-    g.lineWidth = 3;
+    g.lineWidth = 6;
     g.beginPath();
     let started = false;
     for (const row of r.samples) {
@@ -535,13 +535,13 @@ function drawTimeline(t: number, label: string) {
       g.fillText(ev.kind, x(ev.t), bottom + 20 + (n - 1) * 20);
     }
   }
-  g.strokeStyle = css("--muted"); // playhead
+  g.strokeStyle = css("--text"); // playhead
   g.lineWidth = 2;
   g.beginPath();
   g.moveTo(x(t), top);
   g.lineTo(x(t), bottom);
   g.stroke();
-  g.fillStyle = css("--muted");
+  g.fillStyle = css("--text");
   g.textAlign = "right";
   g.fillText(`barrel angle over time   ${label}`, right, 18);
 }

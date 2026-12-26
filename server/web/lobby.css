@@ -101,3 +101,6 @@ body.menu .player { display: none; }
 .phone .info { font-size: 16px; }
 .phone .player .score { font-size: 64px; }
 .phone #timeline { max-height: 190px; object-fit: contain; margin-top: 4px; }
+/* replay graphs get a solid dark panel, so the lines read against the 3D scene */
+.view, #timeline { background: #0b0908eb; border: 2px solid #a89b88; border-radius: 12px; box-shadow: 0 8px 24px #000a; }
+.info { color: #fff; }

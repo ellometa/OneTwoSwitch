@@ -9,14 +9,13 @@
 - Phone: keep the volume buttons from changing the volume everywhere in the app, not only during rounds (already so while the app is open).
 - Lobby: show the beep as a clear flash plus the word "NOW".
 - Lobby: short sound on hit, miss and round win.
-- Lobby: show who is connected and synced at a glance before a game starts.
 
 ## Lobby flow (staged, working buttons at each stage)
-1. Buttons that only show what makes sense on the current screen (menu: the three games; ready: Restart and Menu; result: Continue; match: Continue and Menu).
-2. A start screen that waits for the phones, with a visible "Start" once both are connected and synced.
-3. Pick a game from big cards, with a one-line rule for each.
+1. Done: buttons that only show what makes sense on the current screen (menu: the three games; ready: Restart and Menu; result: Continue; match: Continue and Menu).
+2. Done: the menu waits for the phones; the game cards unlock once two are connected and synced.
+3. Done: pick a game from big cards, with a one-line rule for each.
 4. Round-robin screen for 3 phones: who plays next, and a standings table.
-5. Operator panel (speaker delay, diagnostics, restart) tucked into a side drawer.
+5. Done: speaker delay and diagnostics are under Settings.
 
 ## Open
 - Compass heading for the Quick Draw cone (judged on up/down angle only for now).

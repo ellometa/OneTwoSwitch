@@ -18,7 +18,12 @@ if (!Number.isFinite(fakeDelayMs) || fakeDelayMs < 0) throw new Error("--fake-de
 
 // The speaker delay is calibrated once and reused.
 const calibration = new URL("../data/calibration.json", import.meta.url);
-const savedDelay = existsSync(calibration) ? Number(JSON.parse(readFileSync(calibration, "utf8")).speakerDelayMs) : 0;
+let savedDelay = 0;
+try {
+  if (existsSync(calibration)) savedDelay = Number(JSON.parse(readFileSync(calibration, "utf8")).speakerDelayMs);
+} catch (err) {
+  console.warn(`ignoring a damaged calibration file: ${(err as Error).message}`);
+}
 
 const referee = new Referee(
   {
@@ -37,6 +42,19 @@ const referee = new Referee(
 );
 const hub = new Hub(referee);
 
+const lanIps = () =>
+  Object.values(networkInterfaces())
+    .flat()
+    .filter((i) => i && i.family === "IPv4" && !i.internal)
+    .map((i) => i!.address);
+
+/** What to type on a phone: home-network addresses if there are any, so VPN ones do not confuse. */
+const phoneIps = () => {
+  const all = lanIps();
+  const home = all.filter((ip) => /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(ip));
+  return home.length ? home : all;
+};
+
 // Fixed list of pages: nothing from the URL ever reaches the file system.
 const web = (name: string) => new URL(`../web/${name}`, import.meta.url);
 const apk = new URL("../../android/app/build/outputs/apk/debug/app-debug.apk", import.meta.url);
@@ -52,6 +70,7 @@ const pages: Record<string, () => [type: string, body: Buffer | string] | undefi
   ...Object.fromEntries(["kit", "stage", "type", "quickDraw", "samurai", "zen"].map((n) => [`/stage/${n}.js`, js(web(`stage/${n}.js`))])),
   "/vendor/three.module.js": js(new URL("build/three.module.js", three)),
   "/vendor/three.core.js": js(new URL("build/three.core.js", three)),
+  "/address": () => ["text/plain", phoneIps().join(" or ")], // what to type on the phones
   "/version": () => (existsSync(version) ? ["text/plain", readFileSync(version)] : undefined),
   "/app.apk": () => (existsSync(apk) ? ["application/vnd.android.package-archive", readFileSync(apk)] : undefined),
 };
@@ -127,10 +146,6 @@ process.stdin.on("data", () => {
 });
 
 http.listen(PORT, () => {
-  const ips = Object.values(networkInterfaces())
-    .flat()
-    .filter((i) => i && i.family === "IPv4" && !i.internal)
-    .map((i) => i!.address);
-  for (const ip of ips) console.log(`lobby: http://${ip}:${PORT}/lobby   phones: http://${ip}:${PORT}`);
+  for (const ip of lanIps()) console.log(`lobby: http://${ip}:${PORT}/lobby   phones: http://${ip}:${PORT}`);
   console.log(`listening on port ${PORT}${fakeDelayMs ? `, fake delay up to ${fakeDelayMs} ms each way` : ""}`);
 });

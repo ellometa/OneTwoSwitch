@@ -10,6 +10,7 @@ export interface Conn {
   role?: "phone" | "lobby";
   player?: Seat;
   device?: string;
+  client?: string; // random id per app run
   close?(): void; // drops the socket
 }
 
@@ -41,7 +42,10 @@ export class Hub {
           this.lastLobby = ""; // everyone gets a fresh copy, harmless
         } else if (msg.role === "phone") {
           // A phone coming back asks for its old seat. The old socket may not have timed out yet: replace it.
-          const want = msg.player === 1 || msg.player === 2 || msg.player === 3 ? msg.player - 1 : undefined;
+          // Only its own old socket: two phones claiming one seat would otherwise kick each other forever.
+          let want = msg.player === 1 || msg.player === 2 || msg.player === 3 ? msg.player - 1 : undefined;
+          conn.client = typeof msg.client === "string" ? msg.client : undefined;
+          if (want !== undefined && this.phones[want] && this.phones[want]!.client !== conn.client) want = undefined;
           if (want !== undefined) {
             const old = this.phones[want];
             this.phones[want] = undefined;

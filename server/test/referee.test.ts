@@ -63,6 +63,15 @@ describe("Quick Draw match", () => {
     expect(t.r.snapshot().scores).toEqual([1, 1]);
   });
 
+  it("restart never erases an earlier round", () => {
+    const t = rig("quickDraw");
+    playRound(t, 1);
+    t.advance(RESULT);
+    t.startRound();
+    t.r.command({ type: "command", cmd: "restart" });
+    expect(t.r.snapshot().scores).toEqual([1, 0]);
+  });
+
   it("a false start replays the same round without scoring", () => {
     const t = rig("quickDraw");
     const start = t.startRound();

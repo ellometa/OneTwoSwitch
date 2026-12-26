@@ -42,6 +42,17 @@ describe("seats", () => {
   });
 });
 
+describe("two app runs claiming one seat", () => {
+  it("gives the newcomer another seat instead of kicking the holder", () => {
+    const { hub, conn } = setup();
+    const holder = conn("holder"), other = conn("other");
+    hub.onMessage(holder.c, { type: "hello", role: "phone", client: "x" }, 0);
+    hub.onMessage(other.c, { type: "hello", role: "phone", client: "y", player: 1 }, 0);
+    expect((holder.c as any).closed).toBe(0);
+    expect(other.sent[0]).toEqual({ type: "assigned", player: 2 });
+  });
+});
+
 describe("three seats", () => {
   it("seats three phones and turns a fourth away", () => {
     const { hub, conn } = setup();

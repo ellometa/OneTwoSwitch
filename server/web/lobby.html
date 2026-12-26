@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="/lobby.css">
 <body>
   <canvas id="stage" aria-hidden="true"></canvas>
-  <div id="sound">Press any key to turn on sound</div>
+  <div id="sound">Click anywhere to turn on sound</div>
   <header id="title"></header>
   <main>
     <section class="player" id="p1">
@@ -19,10 +19,21 @@
     <section id="center">
       <h1 id="headline"></h1>
       <p id="sub"></p>
+      <div id="menu" hidden>
+        <p id="join"></p>
+        <div id="cards">
+          <button class="card" data-key="1"><kbd>1</kbd><b>Quick Draw</b><span>Hang the phone down. On the beep, raise it and press a volume button.</span></button>
+          <button class="card" data-key="2"><kbd>2</kbd><b>Samurai</b><span>One swings, one claps to catch the blade. Take turns.</span></button>
+          <button class="card" data-key="3"><kbd>3</kbd><b>Zen</b><span>Stand perfectly still for 20 seconds. Calmest wins.</span></button>
+        </div>
+        <ul id="roster"></ul>
+      </div>
+      <p id="rule"></p>
       <p id="series"></p>
       <p id="watch"></p>
       <p id="count"></p>
       <canvas id="timeline" width="760" height="230" hidden></canvas>
+      <p id="next" role="status"></p>
     </section>
     <section class="player" id="p2">
       <h2 id="name2">Player 2</h2>
@@ -37,11 +48,16 @@
     <div id="warn"></div>
     <!-- data-phases: the screens a button makes sense on -->
     <div id="buttons">
-      <button data-key="1" data-phases="menu">Quick Draw</button><button data-key="2" data-phases="menu">Samurai</button><button data-key="3" data-phases="menu">Zen</button>
-      <button data-key=" " data-phases="result match">Continue</button><button data-key="r" data-phases="countdown round result">Restart round</button><button data-key="Escape" data-phases="ready countdown round result match">Menu</button>
-      <button data-key="-" data-phases="menu ready">Speaker -5 ms</button><button data-key="=" data-phases="menu ready">Speaker +5 ms</button>
+      <button class="primary" id="continue" data-key=" " data-phases="result match">Continue <kbd>Space</kbd></button>
+      <button data-key="r" data-phases="countdown round result">Restart round <kbd>R</kbd></button>
+      <button data-key="Escape" data-phases="ready countdown round result match">Back to games <kbd>Esc</kbd></button>
     </div>
-    <div id="keys">1 Quick Draw · 2 Samurai · 3 Zen · Space continue · R restart round · Esc menu · D diagnostics · - / = speaker delay</div>
+    <details id="settings">
+      <summary>Settings</summary>
+      <span id="delay"></span>
+      <button data-key="-">Speaker -5 ms</button><button data-key="=">Speaker +5 ms</button>
+      <button data-key="d">Diagnostics <kbd>D</kbd></button>
+    </details>
   </footer>
   <pre id="diag" hidden></pre>
   <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/addons/"}}</script>

@@ -37,25 +37,49 @@ main { flex: 1; display: grid; grid-template-columns: 1fr 2fr 1fr; align-items: 
 body.zen .meter { visibility: visible; }
 #center { text-align: center; }
 #headline { font-size: 64px; margin: 0 0 12px; }
-#sub { font-size: 32px; color: var(--muted); margin: 0; }
 #count { font-size: 160px; font-weight: 700; margin: 0; }
 body.win1 #headline { color: var(--p1); }
 body.win2 #headline { color: var(--p2); }
 body.win3 #headline { color: var(--p3); }
 #series, #watch { font-size: 24px; color: var(--muted); margin: 8px 0 0; }
 footer { padding: 12px 24px; color: var(--muted); font-size: 16px; }
-#buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-#buttons button { font: inherit; font-size: 14px; padding: 5px 10px; background: transparent; color: var(--muted); border: 1px solid #3a3f4b; border-radius: 4px; cursor: pointer; }
-#buttons button:hover { color: var(--text); border-color: var(--muted); }
+button { font: inherit; cursor: pointer; }
+kbd { font: 700 12px system-ui; padding: 1px 6px; border: 1px solid #ffffff55; border-radius: 4px; opacity: 0.8; }
+#buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 8px; }
+#buttons button, #settings button { font-size: 18px; padding: 8px 16px; background: #1c1712; color: var(--text); border: 1px solid #6b6257; border-radius: 6px; }
+#buttons button:hover, #settings button:hover { border-color: var(--text); }
+#buttons button.primary { background: var(--good); border-color: var(--good); color: #08230f; font-weight: 700; text-shadow: none; }
+button:focus-visible, summary:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#settings { font-size: 15px; }
+#settings summary { cursor: pointer; width: max-content; }
+#settings button { font-size: 14px; padding: 4px 10px; margin: 6px 6px 0 0; }
+#delay { margin-right: 10px; }
+/* menu: three big cards, then who is in */
+body.menu main { grid-template-columns: 1fr; }
+body.menu .player { display: none; }
+#cards { display: flex; gap: 16px; justify-content: center; margin: 16px 0; }
+.card { flex: 1; max-width: 280px; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 20px 16px; color: var(--text); background: #0e0b08d9; border: 2px solid #a89b88; border-radius: 12px; }
+.card b { font-size: 34px; }
+.card span { font-size: 18px; line-height: 1.35; color: #d6d3cc; }
+.card:hover:enabled { border-color: #fff; transform: translateY(-3px); }
+.card:disabled { border-style: dashed; color: #b9b2a6; cursor: not-allowed; }
+#roster { display: flex; gap: 12px; justify-content: center; list-style: none; padding: 0; margin: 0; }
+#roster li { min-width: 160px; padding: 8px 14px; font-size: 22px; font-weight: 700; background: #0e0b08b3; border-top: 6px solid var(--c); border-radius: 0 0 8px 8px; opacity: 0.55; }
+#roster li.ok { opacity: 1; }
+#roster small { display: block; font-size: 15px; font-weight: 400; }
+#join { font-size: 24px; margin: 0 auto; width: max-content; max-width: 100%; padding: 6px 14px; background: #0e0b08cc; border-radius: 8px; }
+#sub:empty { display: none; }
+#sub, #rule, #next { font-size: 24px; margin: 12px auto 0; width: max-content; max-width: 100%; padding: 6px 14px; background: #0e0b08cc; border-radius: 8px; }
+#rule:empty, #next:empty, #join:empty { display: none; }
 #warn { color: var(--warn); font-size: 22px; min-height: 1.4em; }
 #diag { white-space: pre-wrap; position: fixed; inset: 10% 10%; background: #000d; padding: 24px; font-size: 20px; overflow: auto; }
-#sound { position: fixed; top: 0; right: 0; background: var(--warn); padding: 8px 16px; font-size: 18px; }
+#sound { position: fixed; top: 0; left: 50%; transform: translateX(-50%); border-radius: 0 0 8px 8px; background: var(--warn); padding: 8px 16px; font-size: 18px; }
 #sound.on { display: none; }
 .view { width: 100%; max-width: 340px; margin-top: 12px; }
 .info { font-size: 20px; color: var(--muted); min-height: 1.4em; }
 #timeline { width: 100%; margin-top: 16px; }
 /* the kinetic type draws these; keep them for screen readers but out of sight */
-.typed #headline, .typed #sub, .typed #count { position: absolute; clip-path: inset(50%); white-space: nowrap; }
+.typed #headline, .typed #count { position: absolute; clip-path: inset(50%); white-space: nowrap; }
 /* the replay and the small print move to the bottom of the centre column, clear of the big type */
 .typed #center { align-self: end; }
 #diag, #sound { z-index: 3; }

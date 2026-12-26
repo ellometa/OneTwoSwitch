@@ -3,7 +3,8 @@
 ## Run it
     cd server && npm start
 
-- Big screen: open `http://<mac-ip>:8080/lobby` full screen and press any key once (this turns on sound).
+- Big screen: open `http://<mac-ip>:8080/lobby` full screen and click once (this turns on sound).
+- The menu shows the address to type on the phones, who has joined, and one card per game. A line at the bottom always says what happens next.
 - Phones: the same address without `/lobby`, then install the app as before.
 - Keys on the lobby page: `1` Quick Draw, `2` Samurai, `3` Zen, `Space` continue, `R` restart the round
   (undoes a counted round too), `Esc` menu, `D` diagnostics, `-` and `=` change the speaker delay by 5 ms.

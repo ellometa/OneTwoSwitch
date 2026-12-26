@@ -4,7 +4,7 @@ import type { LobbySnapshot, ReplayEvent, ServerMessage } from "../src/protocol.
 
 const $ = (id: string) => document.getElementById(id)!;
 const ws = new WebSocket(`ws://${location.host}`);
-const send = (m: object) => ws.send(JSON.stringify(m));
+const send = (m: object) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(m)); // nothing to say to a closed socket
 const nowNs = () => performance.now() * 1e6;
 
 let snap: LobbySnapshot | undefined;
@@ -149,7 +149,7 @@ function decorate() {
   const verdict = (s.phase === "result" || s.phase === "match") && named > 0;
   say(verdict ? "verdict" : "title", s.headline, verdict ? css(`--p${named}`) : undefined);
   say(verdict ? "title" : "verdict", ""); // never both at once
-  say("sub", replayStart === undefined ? s.sub : ""); // the replay needs that space
+  $("sub").hidden = replayStart !== undefined; // the replay needs that space
   say("count", count === null || count <= 0 ? "" : String(Math.ceil(count)));
   say("cue", cueAge === null ? "" : s.game === "samurai" ? "SWING!" : "DRAW!");
 }
@@ -162,6 +162,7 @@ function render(s: LobbySnapshot) {
   if (s.cueAtNs !== undefined && s.cueAtNs !== lastCue) cueAt(s.cueAtNs);
   lastCue = s.cueAtNs;
   document.body.className = [
+    s.phase,
     s.zen ? "zen" : "",
     s.phase === "match" ? `win${/Player (\d)/.exec(s.headline)?.[1] ?? ""}` : "",
     document.body.classList.contains("flash") ? "flash" : "",
@@ -176,7 +177,7 @@ function render(s: LobbySnapshot) {
     $(`p${n}`).style.setProperty("--c", `var(--p${seat})`);
     $(`name${n}`).textContent = `Player ${seat}`;
     $(`score${n}`).textContent = s.game ? String(s.scores[i]) : "";
-    $(`chip${n}`).textContent = !p.connected ? "not connected" : p.ready ? "READY" : "connected";
+    $(`chip${n}`).textContent = !p.connected ? "not connected" : p.ready ? "READY ✓" : s.phase === "ready" ? "not ready" : "";
     $(`chip${n}`).className = "chip" + (p.connected && p.ready ? " ok" : "");
     const calm = s.zen ? Math.max(0, 1 - s.zen.live[i] / s.zen.calmScale) : 1;
     ($(`meter${n}`).firstElementChild as HTMLElement).style.width = `${calm * 100}%`;
@@ -185,11 +186,39 @@ function render(s: LobbySnapshot) {
   $("series").textContent = s.series.total > 1 && s.game ? `Round-robin: match ${Math.min(s.series.index + 1, s.series.total)} of ${s.series.total}` : "";
   $("warn").textContent = s.warnings.join("   ");
   if (s.phase !== "result") stopReplay();
-  for (const b of document.querySelectorAll<HTMLButtonElement>("#buttons button")) b.hidden = !b.dataset.phases!.split(" ").includes(s.phase);
+  for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-phases]")) b.hidden = !b.dataset.phases!.split(" ").includes(s.phase);
+  renderGuide(s);
   renderDiag(s);
 }
 
+/** The menu, and one line that always says what happens next and who has to do it. */
+function renderGuide(s: LobbySnapshot) {
+  $("menu").hidden = s.phase !== "menu";
+  const ready = s.players.filter((p) => p.connected && p.sync).length;
+  $("roster").innerHTML = s.players
+    .map((p, i) => {
+      const state = !p.connected ? (i === 2 ? "optional" : "not connected") : p.sync ? "ready to play" : "syncing…";
+      return `<li class="${p.connected && p.sync ? "ok" : ""}" style="--c: var(--p${i + 1})">Player ${i + 1}<small>${state}</small></li>`;
+    })
+    .join("");
+  for (const card of document.querySelectorAll<HTMLButtonElement>(".card")) card.disabled = ready < 2;
+  $("rule").textContent = s.rule;
+  const waiting = s.pair.filter((seat) => !s.players[seat - 1].ready).map((seat) => `Player ${seat}`);
+  const last = s.series.total === 1 || s.series.done;
+  $("next").textContent = {
+    menu: ready < 2 ? "Waiting for two phones: open Switch-Lite on each" : "Pick a game: click a card or press 1, 2 or 3",
+    ready: waiting.length ? `Waiting for ${waiting.join(" and ")} to tap Ready` : "Starting…",
+    countdown: "",
+    round: "",
+    result: "Carries on by itself. Space skips ahead.",
+    match: last ? "Press Space to choose the next game" : "Press Space for the next match",
+  }[s.phase];
+  $("continue").firstChild!.textContent = s.phase === "result" ? "Skip " : last ? "Choose a game " : "Next match ";
+  $("delay").textContent = `Speaker delay ${s.speakerDelayMs} ms`;
+}
+
 function renderDiag(s: LobbySnapshot) {
+  if ($("diag").hidden) return;
   const serverNow = nowNs() + offsetNs;
   const lines = [
     "DIAGNOSTICS (D to close)",
@@ -210,6 +239,10 @@ function renderDiag(s: LobbySnapshot) {
 }
 
 // ---- wiring ----
+void fetch("/address")
+  .then((r) => r.text())
+  .then((ip) => ($("join").textContent = ip ? `On each phone, enter ${ip} and tap Connect` : ""));
+
 ws.onopen = () => {
   send({ type: "hello", role: "lobby" });
   burst(20);
@@ -218,7 +251,7 @@ ws.onopen = () => {
   }, 5000);
 };
 ws.onclose = () => {
-  $("headline").textContent = "Server disconnected. Reconnecting…";
+  $("next").textContent = "Server disconnected. Reconnecting…"; // the headline is drawn by the type layer, so say it here
   setTimeout(() => location.reload(), 1000);
 };
 ws.onmessage = (e) => {
@@ -249,21 +282,26 @@ const KEYS: Record<string, object> = {
   "-": { cmd: "speaker", deltaMs: -5 },
   "=": { cmd: "speaker", deltaMs: 5 },
 };
+function press(key: string) {
+  if (key === "d") {
+    $("diag").hidden = !$("diag").hidden;
+    if (snap) renderDiag(snap);
+    return true;
+  }
+  const cmd = KEYS[key];
+  if (cmd) send({ type: "command", ...cmd });
+  return !!cmd;
+}
 addEventListener("keydown", (e) => {
   unlock();
-  if (e.key.toLowerCase() === "d") $("diag").hidden = !$("diag").hidden;
-  const cmd = KEYS[e.key.toLowerCase() === "r" ? "r" : e.key];
-  if (cmd) {
-    e.preventDefault();
-    send({ type: "command", ...cmd });
-  }
+  if (e.metaKey || e.ctrlKey || e.altKey) return; // leave browser shortcuts alone
+  if (press(e.key.length === 1 ? e.key.toLowerCase() : e.key)) e.preventDefault();
 });
 addEventListener("click", unlock);
 // The same commands as the keys, for when the keyboard does not reach the page.
-for (const b of document.querySelectorAll<HTMLButtonElement>("#buttons button")) {
+for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-key]")) {
   b.addEventListener("click", () => {
-    const cmd = KEYS[b.dataset.key!];
-    if (cmd) send({ type: "command", ...cmd });
+    press(b.dataset.key!);
     b.blur(); // so Space does not click this button again
   });
 }

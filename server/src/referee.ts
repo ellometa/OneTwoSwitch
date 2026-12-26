@@ -7,6 +7,11 @@ import type { CommandMessage, Game, LobbySnapshot, Phase, PhoneView, PlayerView,
 
 const TITLES: Record<Game, string> = { quickDraw: "Quick Draw", samurai: "Samurai", zen: "Zen" };
 const SEAT_COUNT = 3;
+const RULES: Record<Game, string> = {
+  quickDraw: "Hang the phone down. On the beep, raise it level and press a volume button.",
+  samurai: "The attacker swings the phone. The defender claps to catch the blade.",
+  zen: "Stand as still as you can for 20 seconds. Least movement wins.",
+};
 type Pair = [number, number];
 type SeatPair = [Seat, Seat];
 
@@ -44,7 +49,7 @@ export class Referee {
   private undo: { wins: Pair; points: Pair; played: number } | null = null;
   private cueMs: number | null = null; // last Quick Draw cue, ms after the round start
   private headline = "Pick a game";
-  private sub = "1 Quick Draw   2 Samurai   3 Zen";
+  private sub = "";
 
   constructor(private env: RefereeEnv, private speakerDelayMs = 0) {}
 
@@ -93,6 +98,7 @@ export class Referee {
       case "restart":
         if (this.phase === "countdown" || this.phase === "round" || this.phase === "result") {
           if (this.undo) ({ wins: this.wins, points: this.points, played: this.played } = this.undo);
+          this.undo = null;
           this.matchWinner = null;
           this.goReady("Round restarted.");
         }
@@ -155,6 +161,7 @@ export class Referee {
       phase: this.phase,
       game: this.game,
       title: this.game ? TITLES[this.game] : "Switch-Lite",
+      rule: this.game && (this.phase === "ready" || this.phase === "countdown") ? RULES[this.game] : "",
       headline: paused ? `Player ${away} reconnecting…` : this.headline,
       sub: paused ? "Match paused. Scores are kept." : this.sub,
       scoreUnit: unit,
@@ -191,11 +198,13 @@ export class Referee {
     const role = this.game === "samurai" && slot ? (this.attacker === slot ? "attacker" : "defender") : undefined;
     switch (this.phase) {
       case "menu":
-        v.text = "Waiting for the operator";
+        v.text = "You are in!";
+        v.sub = "Pick a game on the big screen.";
         break;
       case "ready":
         v.text = s.ready ? "Waiting for the other player" : "Tap Ready";
-        v.sub = this.sub;
+        v.sub = RULES[this.game!];
+        if (this.game === "samurai") v.sub = this.nextAttacker() === slot ? "You attack: swing the phone like a sword." : "You defend: clap as the blade comes.";
         v.ready = s.ready;
         break;
       case "countdown":
@@ -219,6 +228,8 @@ export class Referee {
         break;
       case "match":
         v.text = this.seriesDone && this.pairs.length > 1 ? this.headline : this.matchWinner === slot ? "You win!" : "You lose";
+        v.sub = "The next game is picked on the big screen.";
+        if (this.pairs.length > 1 && !this.seriesDone) v.sub = "Stay close: the next match starts soon.";
         break;
     }
     return v;
@@ -264,7 +275,7 @@ export class Referee {
     this.pairs = [];
     this.seriesDone = false;
     this.headline = "Pick a game";
-    this.sub = "1 Quick Draw   2 Samurai   3 Zen";
+    this.sub = "";
   }
 
   private goReady(note: string) {
@@ -273,11 +284,12 @@ export class Referee {
     this.replaying = false;
     for (const s of this.seats) s.ready = false;
     this.headline = `${TITLES[this.game!]}: round ${this.played + 1}`;
-    this.sub = note || (this.pairs.length > 1 ? `Player ${this.slots[0]} vs Player ${this.slots[1]}. Both tap Ready` : "Both players tap Ready");
+    this.sub = note || (this.pairs.length > 1 ? `Player ${this.slots[0]} vs Player ${this.slots[1]}` : ""); // "tap Ready" is the screens' own next-step line
   }
 
   private startRound(now: number) {
     this.id++;
+    this.undo = null;
     this.roundStartNs = now;
     this.attacker = this.nextAttacker();
     this.module = this.game === "quickDraw" ? new QuickDraw() : this.game === "samurai" ? new Samurai() : new Zen();
@@ -294,6 +306,9 @@ export class Referee {
 
   private finishRound(r: RoundResult, now: number) {
     this.env.log?.(`judged ${this.game} round ${this.id} (seats ${this.slots.join(" vs ")}): ${JSON.stringify(r)}`);
+    if (this.module instanceof Zen) {
+      for (const p of this.module.suspicious()) this.env.log?.(`check: ${this.name(p)} final motion disagrees with the streamed values`);
+    }
     const resultMs = this.game === "quickDraw" ? C.QUICKDRAW_RESULT_MS : C.RESULT_MS;
     this.cueMs = this.module instanceof QuickDraw ? (this.module.cueScheduledNs - this.roundStartNs) / MS + this.speakerDelayMs : null;
     this.phase = "result";

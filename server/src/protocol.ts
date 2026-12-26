@@ -22,7 +22,7 @@ export type CommandMessage =
 
 export type ClientMessage =
   | { type: "ping"; id: number; t1: number }
-  | { type: "hello"; role: "phone" | "lobby"; player?: Seat } // player: seat to take back after a reconnect
+  | { type: "hello"; role: "phone" | "lobby"; player?: Seat; client?: string } // player: seat to take back after a reconnect; client: which app run is asking
   | { type: "ready" }
   | CommandMessage
   | {
@@ -58,6 +58,7 @@ export interface LobbySnapshot {
   phase: Phase;
   game: Game | null;
   title: string;
+  rule: string; // how to play, shown before a round
   headline: string;
   sub: string;
   scoreUnit: "wins" | "points";

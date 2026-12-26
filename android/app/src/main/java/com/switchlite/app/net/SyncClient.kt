@@ -13,6 +13,7 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONObject
+import java.util.UUID
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -25,8 +26,10 @@ class SyncClient(
     private val onStatus: (String) -> Unit,
     private val onEstimate: (Estimate?) -> Unit, // null: no current sync
     private val onMessage: (JSONObject) -> Unit, // everything except sync replies
+    private val onLost: () -> Unit = {}, // the connection is gone: what the server showed is stale
 ) {
     private val http = OkHttpClient.Builder().pingInterval(Config.HEARTBEAT_MS, TimeUnit.MILLISECONDS).build()
+    private val clientId = UUID.randomUUID().toString() // lets the server tell this app run from another phone
     private var socket: WebSocket? = null
     private var worker: Thread? = null
     @Volatile private var host: String? = null // set while the user wants to be connected
@@ -43,6 +46,8 @@ class SyncClient(
 
     fun connect(host: String) {
         this.host = host
+        onLost()
+        onEstimate(null)
         open(host)
     }
 
@@ -54,7 +59,7 @@ class SyncClient(
         socket = http.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 if (webSocket !== socket) return
-                webSocket.send(JSONObject().put("type", "hello").put("role", "phone").apply { if (player > 0) put("player", player) }.toString())
+                webSocket.send(JSONObject().put("type", "hello").put("role", "phone").put("client", clientId).apply { if (player > 0) put("player", player) }.toString())
                 onStatus("Syncing…")
                 worker = thread(name = "timesync") { syncLoop(webSocket, replies) }
             }
@@ -65,7 +70,7 @@ class SyncClient(
                 when (message.optString("type")) {
                     "pong" -> replies.put(message to t4)
                     "assigned" -> { player = message.optInt("player"); onMessage(message) }
-                    "full" -> { this@SyncClient.host = null; onMessage(message) } // do not keep knocking
+                    "full" -> { this@SyncClient.host = null; teardown(); onMessage(message) } // do not keep knocking
                     else -> onMessage(message)
                 }
             }
@@ -96,6 +101,7 @@ class SyncClient(
         worker?.interrupt()
         offsetNs = null
         onEstimate(null)
+        onLost()
         socket = null
         webSocket.cancel()
         val h = host ?: return onStatus("Disconnected: $why")

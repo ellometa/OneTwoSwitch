@@ -15,7 +15,7 @@ import androidx.compose.runtime.setValue
 import com.switchlite.app.net.SyncClient
 import com.switchlite.app.net.WifiBinding
 import com.switchlite.app.timesync.Estimate
-import com.switchlite.app.ui.ConnectScreen
+import com.switchlite.app.ui.AppScreen
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -29,14 +29,12 @@ class MainActivity : ComponentActivity() {
 
     private val sync: SyncClient = SyncClient(
         onStatus = { status = it },
-        onEstimate = {
-            estimate = it
-            if (it == null) {
-                phoneView = null
-                runner.stop()
-            }
-        },
+        onEstimate = { estimate = it },
         onMessage = ::onServerMessage,
+        onLost = {
+            phoneView = null
+            runner.stop()
+        },
     )
     private val runner = GameRunner(offsetNs = { sync.offsetNs }, onReplay = { round, rows, events ->
         sync.send(
@@ -66,15 +64,21 @@ class MainActivity : ComponentActivity() {
 
         val prefs = getPreferences(MODE_PRIVATE)
         val savedIp = prefs.getString("ip", Config.DEFAULT_SERVER_IP)!!
-        setContent {
-            ConnectScreen(savedIp, status, wifiBound, estimate, debug, phoneView, updateText, onUpdate = { updater.install(host) }, onReady = { sync.send(JSONObject().put("type", "ready")) }) { ip ->
-                prefs.edit().putString("ip", ip).apply()
-                estimate = null
-                host = ip
-                sync.connect(ip)
-                updater.check(ip)
-            }
+        fun connect(ip: String) {
+            prefs.edit().putString("ip", ip).apply()
+            host = ip
+            sync.connect(ip)
+            updater.check(ip)
         }
+        setContent {
+            AppScreen(
+                savedIp, status, wifiBound, estimate, debug, phoneView, updateText,
+                onUpdate = { updater.install(host) },
+                onReady = { sync.send(JSONObject().put("type", "ready")) },
+                onConnect = ::connect,
+            )
+        }
+        if (prefs.contains("ip")) connect(savedIp) // connected once before: no typing needed
     }
 
     private fun onServerMessage(m: JSONObject) {

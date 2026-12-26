@@ -5,9 +5,9 @@
 2. Phone settings: battery optimisation off for the app, screen timeout long.
 3. Start the network (Mac hotspot or the OnePlus 13r hotspot). Note the Mac's address: `ipconfig getifaddr en0`.
 4. `cd server && npm start`. Open the printed lobby address in the browser, full screen.
-5. Both phones: open the app, type the address, Connect. Wait for green GOOD sync (uncertainty under 10 ms).
+5. Both phones: open the app, type the address shown on the lobby, Connect (only the first time). The lobby shows each player as "ready to play". For the sync numbers tap Setup on the phone (green GOOD = under 10 ms).
 6. Press `D` on the lobby. Both phones listed, uncertainty under 10 ms.
-7. Speaker delay: set with `-` and `=` until the beep and flash feel together. Keep the Mac volume fixed. No Bluetooth speaker.
+7. Speaker delay: set with `-` and `=` (or Settings on the lobby) until the beep and flash feel together. Keep the Mac volume fixed. No Bluetooth speaker.
 8. Play one round of each game. Press `Esc` to return to the menu.
 
 ## Right before visitors arrive (5 min)

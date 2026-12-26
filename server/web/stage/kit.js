@@ -211,7 +211,10 @@ function overcastSky() {
 }
 
 /** Performance knobs for the backdrop. */
-export const PERF = {
+// The judge screen inside the phone app draws a lighter picture: that phone may also be running the game.
+const lite = typeof location !== "undefined" && new URLSearchParams(location.search).has("server");
+
+export const PERF = lite ? { maxFps: 30, maxPixels: 6e5, msaa: 0, aoScale: 0.5, aoSamples: 4, shadowEvery: 8 } : {
   maxFps: 60,
   maxPixels: 1.7e6, // drawn pixels per frame; the browser scales up to the screen
   msaa: 4,
@@ -259,6 +262,7 @@ export function createRenderer(canvas) {
   const ao = new GTAOPass(renderPass.scene, renderPass.camera);
   ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1, samples: PERF.aoSamples });
   ao.blendIntensity = 1;
+  ao.enabled = !lite; // ambient occlusion is the costliest pass
   composer.addPass(renderPass);
   composer.addPass(ao);
   composer.addPass(new OutputPass());

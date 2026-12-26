@@ -87,3 +87,17 @@ body.menu .player { display: none; }
 .player { align-self: start; padding: 10px 8px; }
 .player .score { font-size: 80px; }
 .player h2 { font-size: 30px; }
+/* judge phone: a short landscape screen, touch only */
+.phone kbd { display: none; }
+.phone #title { padding: 4px 24px; }
+.phone footer { padding: 6px 24px; }
+.phone .card b { font-size: 30px; }
+.phone #cards { margin: 8px 0; }
+.phone #buttons button { font-size: 24px; padding: 10px 24px; }
+.phone main { min-height: 0; }
+.phone #warn:empty { display: none; }
+.phone #settings { position: fixed; left: 12px; bottom: 8px; }
+.phone .view { max-height: 170px; object-fit: contain; }
+.phone .info { font-size: 16px; }
+.phone .player .score { font-size: 64px; }
+.phone #timeline { max-height: 190px; object-fit: contain; margin-top: 4px; }

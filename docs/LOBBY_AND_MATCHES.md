@@ -1,6 +1,17 @@
 # Lobby, match flow and fake phones
 
-## Run it
+## Phones only (no laptop)
+1. One phone turns on its hotspot, opens the app and taps **Host a game**. The others join that Wi-Fi,
+   type the address it shows and tap Connect. Three phones are needed.
+2. Two play; the third is the judge. Set it down: it shows the big screen in landscape and plays the beep.
+   Pairs go 1v2, 1v3, 2v3, so the judge is 3, then 2, then 1. In the menu the host phone shows the screen.
+3. The judge's volume buttons set the beep volume. Speaker delay is under Settings on the judge screen.
+4. The host phone runs the game even while its owner plays. Closing the app there ends it for everyone.
+5. On Android 17 or later, allow "find devices on the local network" when asked, or others cannot join.
+
+The app packs the lobby page from `server/web`, so building it needs Node and `npm install` in `server/`.
+
+## Run it on a laptop
     cd server && npm start
 
 - Big screen: open `http://<mac-ip>:8080/lobby` full screen and click once (this turns on sound).

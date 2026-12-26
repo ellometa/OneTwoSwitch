@@ -3,7 +3,11 @@
 import type { LobbySnapshot, ReplayEvent, ServerMessage } from "../src/protocol.ts";
 
 const $ = (id: string) => document.getElementById(id)!;
-const ws = new WebSocket(`ws://${location.host}`);
+// Inside the phone app the page comes from the app itself and is told where the referee is.
+const query = new URLSearchParams(location.search);
+const inApp = query.get("server");
+const needed = inApp ? 3 : 2; // on phones, two play and the third is this screen
+const ws = new WebSocket(`ws://${inApp ?? location.host}`);
 const send = (m: object) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(m)); // nothing to say to a closed socket
 const nowNs = () => performance.now() * 1e6;
 
@@ -147,7 +151,8 @@ function decorate() {
   });
 
   const verdict = (s.phase === "result" || s.phase === "match") && named > 0;
-  say(verdict ? "verdict" : "title", s.headline, verdict ? css(`--p${named}`) : undefined);
+  // the judge phone is too short for big type over the menu cards
+  say(verdict ? "verdict" : "title", inApp && s.phase === "menu" ? "" : s.headline, verdict ? css(`--p${named}`) : undefined);
   say(verdict ? "title" : "verdict", ""); // never both at once
   $("sub").hidden = replayStart !== undefined; // the replay needs that space
   say("count", count === null || count <= 0 ? "" : String(Math.ceil(count)));
@@ -197,21 +202,21 @@ function renderGuide(s: LobbySnapshot) {
   const ready = s.players.filter((p) => p.connected && p.sync).length;
   $("roster").innerHTML = s.players
     .map((p, i) => {
-      const state = !p.connected ? (i === 2 ? "optional" : "not connected") : p.sync ? "ready to play" : "syncing…";
+      const state = !p.connected ? (i >= needed ? "optional" : "not connected") : p.sync ? "ready to play" : "syncing…";
       return `<li class="${p.connected && p.sync ? "ok" : ""}" style="--c: var(--p${i + 1})">Player ${i + 1}<small>${state}</small></li>`;
     })
     .join("");
-  for (const card of document.querySelectorAll<HTMLButtonElement>(".card")) card.disabled = ready < 2;
+  for (const card of document.querySelectorAll<HTMLButtonElement>(".card")) card.disabled = ready < needed;
   $("rule").textContent = s.rule;
   const waiting = s.pair.filter((seat) => !s.players[seat - 1].ready).map((seat) => `Player ${seat}`);
   const last = s.series.total === 1 || s.series.done;
   $("next").textContent = {
-    menu: ready < 2 ? "Waiting for two phones: open Switch-Lite on each" : "Pick a game: click a card or press 1, 2 or 3",
+    menu: ready < needed ? `Waiting for ${needed === 2 ? "two" : "three"} phones: open Switch-Lite on each` : inApp ? "Tap a game" : "Pick a game: click a card or press 1, 2 or 3",
     ready: waiting.length ? `Waiting for ${waiting.join(" and ")} to tap Ready` : "Starting…",
     countdown: "",
     round: "",
-    result: "Carries on by itself. Space skips ahead.",
-    match: last ? "Press Space to choose the next game" : "Press Space for the next match",
+    result: inApp ? "Carries on by itself. Skip to go on now." : "Carries on by itself. Space skips ahead.",
+    match: inApp ? (last ? "Tap Choose a game" : "Tap Next match for the next pair") : last ? "Press Space to choose the next game" : "Press Space for the next match",
   }[s.phase];
   $("continue").firstChild!.textContent = s.phase === "result" ? "Skip " : last ? "Choose a game " : "Next match ";
   $("delay").textContent = `Speaker delay ${s.speakerDelayMs} ms`;
@@ -239,9 +244,13 @@ function renderDiag(s: LobbySnapshot) {
 }
 
 // ---- wiring ----
-void fetch("/address")
-  .then((r) => r.text())
-  .then((ip) => ($("join").textContent = ip ? `On each phone, enter ${ip} and tap Connect` : ""));
+const showJoin = (ip: string) => ($("join").textContent = ip ? `On each phone, enter ${ip} and tap Connect` : "");
+if (inApp) showJoin(query.get("join") ?? "");
+else void fetch("/address").then((r) => r.text()).then(showJoin);
+if (inApp) {
+  document.documentElement.classList.add("phone");
+  unlock(); // the app allows sound without a tap
+}
 
 ws.onopen = () => {
   send({ type: "hello", role: "lobby" });

@@ -58,6 +58,10 @@ fun AppScreen(
     onUpdate: () -> Unit,
     onReady: () -> Unit,
     onConnect: (String) -> Unit,
+    onHost: () -> Unit,
+    hostIp: String?, // what others type when this phone hosts, null when it does not
+    judgeServer: String, // where the judge screen connects
+    join: String,
 ) {
     var ip by rememberSaveable { mutableStateOf(savedIp) }
     var setup by rememberSaveable { mutableStateOf(false) }
@@ -79,6 +83,12 @@ fun AppScreen(
         (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = pale }
     }
 
+    if (phoneView?.judge == true && !setup) {
+        BackHandler { setup = true }
+        JudgeScreen(judgeServer, join)
+        return
+    }
+
     MaterialTheme {
         Surface(Modifier.fillMaxSize(), color = if (debug.flashing) Color.Yellow else MaterialTheme.colorScheme.surface) {
             when {
@@ -91,10 +101,11 @@ fun AppScreen(
                         SetupTools(wifiBound, estimate, debug)
                     }
                 }
-                phoneView != null -> PlayScreen(phoneView, estimate, updateText == "Update available", onReady) { setup = true }
+                phoneView != null -> PlayScreen(phoneView, estimate, updateText == "Update available", hostIp, onReady) { setup = true }
                 else -> Page {
                     Text("Switch-Lite", fontSize = 40.sp, fontWeight = FontWeight.Bold)
-                    Text("Join the Wi-Fi, type the address from the big screen, then tap Connect.", fontSize = 18.sp)
+                    Text("One phone turns on its hotspot and taps Host. The others join that Wi-Fi, type its address and tap Connect.", fontSize = 18.sp)
+                    Button(onClick = onHost, modifier = Modifier.fillMaxWidth()) { Text("Host a game", fontSize = 22.sp) }
                     address()
                     TextButton(onClick = { setup = true }) { Text("Setup") }
                 }
@@ -114,7 +125,7 @@ private fun Page(content: @Composable ColumnScope.() -> Unit) = Column(
 private val PLAYER_COLORS = listOf(Color(0xFF1D4ED8), Color(0xFFB45309), Color(0xFF7E22CE))
 
 @Composable
-private fun PlayScreen(v: PhoneView, estimate: Estimate?, hasUpdate: Boolean, onReady: () -> Unit, onSetup: () -> Unit) {
+private fun PlayScreen(v: PhoneView, estimate: Estimate?, hasUpdate: Boolean, hostIp: String?, onReady: () -> Unit, onSetup: () -> Unit) {
     val color = PLAYER_COLORS[(v.player - 1).coerceIn(0, 2)]
     val live = v.mode == "countdown" || v.mode == "round"
     Column(Modifier.fillMaxSize().background(color).safeDrawingPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -129,10 +140,11 @@ private fun PlayScreen(v: PhoneView, estimate: Estimate?, hasUpdate: Boolean, on
             Text(it, color = Color.White, fontSize = 22.sp, lineHeight = 28.sp, textAlign = TextAlign.Center)
         }
         Spacer(Modifier.weight(1f))
+        if (hostIp != null && !live) Text("Hosting. Others type $hostIp", color = Color.White, fontSize = 18.sp)
         if (estimate == null) {
             Text("Syncing clocks…", color = Color.White)
         } else if (estimate.uncertaintyNs / 1e6 > Config.BAD_UNCERTAINTY_MS) {
-            Text("Weak Wi-Fi: move closer to the laptop", color = Color.White)
+            Text("Weak Wi-Fi: move closer to the host", color = Color.White)
         }
         if (v.mode == "ready" && !v.ready) {
             Button(

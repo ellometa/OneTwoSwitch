@@ -22,6 +22,7 @@ data class PhoneView(
     val role: String?,
     val endNs: Long,
     val startNs: Long = 0,
+    val judge: Boolean = false, // this phone shows the big screen (phone hosting only)
 ) {
     companion object {
         fun parse(m: JSONObject) = PhoneView(
@@ -35,6 +36,7 @@ data class PhoneView(
             role = m.optString("role").ifEmpty { null },
             endNs = m.optLong("endNs"),
             startNs = m.optLong("startNs"),
+            judge = m.optBoolean("judge"),
         )
     }
 }

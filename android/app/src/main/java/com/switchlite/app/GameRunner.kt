@@ -65,6 +65,7 @@ class GameRunner(
     @Volatile var calibrator: Calibrator? = null // while set, the sensor readings feed the calibration
     @Volatile private var elevation = Double.NaN // degrees the top edge is above level, NaN until gravity arrives
     private var lastSampleNs = Long.MIN_VALUE / 2
+    private val angles = ArrayDeque<Pair<Long, Double>>() // the last second of (time, elevation)
 
     @Synchronized
     fun onPhone(v: PhoneView) {
@@ -89,9 +90,12 @@ class GameRunner(
     }
 
     /** Gravity direction in the phone's own axes, so the angle needs no integration and cannot drift. */
-    fun onGravity(x: Float, y: Float, z: Float) {
+    @Synchronized
+    fun onGravity(tNs: Long, x: Float, y: Float, z: Float) {
         calibrator?.gravity(x, y, z)
         elevation = elevationDeg(x, y, z, calibration) ?: Double.NaN
+        angles.addLast(tNs to elevation)
+        while (angles.first().first < tNs - DetectorConfig.ANGLE_HISTORY_NS) angles.removeFirst()
     }
 
     @Synchronized
@@ -108,7 +112,10 @@ class GameRunner(
         val offset = offsetNs() ?: return false
         if (r.game == "quickDraw" && !shot) {
             shot = true
-            val deg = elevation.takeUnless { it.isNaN() }
+            // Android hands a volume press over up to a few hundred ms late, and the arm keeps moving:
+            // judge the angle the phone had when the button went down, not the angle now.
+            val then = angles.lastOrNull { it.first <= tNs } ?: angles.firstOrNull()
+            val deg = then?.second?.takeUnless { it.isNaN() }
             events += ReplayEvent("button", (tNs + offset - r.startNs) / 1e6, deg)
             emit(r.game, "flick", r.roundId, tNs, tNs + offset, deg)
             return true

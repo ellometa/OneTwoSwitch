@@ -13,6 +13,7 @@ import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
@@ -42,7 +43,11 @@ class HostServer(context: Context, private val onError: (String) -> Unit) : WebS
 
     /** Runs on the game thread. A broken message must never stop the game. */
     private fun game(work: () -> Unit) {
-        if (!loop.isShutdown) loop.execute { guarded(work) }
+        try {
+            loop.execute { guarded(work) }
+        } catch (_: RejectedExecutionException) {
+            // a socket spoke while hosting was being shut down
+        }
     }
 
     private fun guarded(work: () -> Unit) {

@@ -45,6 +45,7 @@ class SyncClient(
     }
 
     fun connect(host: String) {
+        if (host != this.host) player = 0 // a seat number belongs to one server: do not carry it to another
         this.host = host
         onLost()
         onEstimate(null)

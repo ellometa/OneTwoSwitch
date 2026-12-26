@@ -144,6 +144,17 @@ describe("Quick Draw match", () => {
   });
 });
 
+describe("bad commands", () => {
+  it("ignores an unknown game and a speaker step that is not a number", () => {
+    const t = rig("quickDraw");
+    t.r.command({ type: "command", cmd: "menu" });
+    t.r.command({ type: "command", cmd: "pick", game: "__proto__" as Game });
+    t.r.command({ type: "command", cmd: "speaker", deltaMs: "x" as unknown as number });
+    expect(t.r.currentPhase()).toBe("menu");
+    expect(t.r.snapshot().speakerDelayMs).toBe(0);
+  });
+});
+
 describe("Samurai match", () => {
   const play = (t: ReturnType<typeof rig>, clapGapMs: number) => {
     const start = t.startRound();

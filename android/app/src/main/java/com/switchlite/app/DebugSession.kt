@@ -106,7 +106,7 @@ class DebugSession(context: Context, private val sync: () -> SyncClient, private
 
     @Synchronized
     private fun onSample(type: Int, tNs: Long, x: Float, y: Float, z: Float) {
-        if (type == Sensor.TYPE_GRAVITY) return runner.onGravity(x, y, z)
+        if (type == Sensor.TYPE_GRAVITY) return runner.onGravity(tNs, x, y, z)
         val isGyro = type == Sensor.TYPE_GYROSCOPE
         runner.onSample(isGyro, tNs, x, y, z)
         if (recording && trace.length() < DetectorConfig.MAX_TRACE_ROWS) {

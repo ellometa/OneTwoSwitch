@@ -40,12 +40,12 @@ class GameRunnerTest {
         var events = listOf<ReplayEvent>()
         val r = GameRunner({ 1000 * ms }, onReplay = { _, s, e -> replays++; rows = s; events = e }) { _, _, _, _, _, _, -> }
         r.onPhone(round("quickDraw").copy(startNs = 1000 * ms))
-        r.onGravity(0f, -9.8f, 0f) // hanging straight down
+        r.onGravity(0, 0f, -9.8f, 0f) // hanging straight down
         r.onSample(true, 0, 0f, 0f, 0f)
         r.onSample(true, 5 * ms, 0f, 0f, 0f) // under 9.5 ms after the last row: skipped
-        r.onGravity(0f, 0f, 9.8f) // level
+        r.onGravity(10 * ms, 0f, 0f, 9.8f) // level
         r.onSample(true, 12 * ms, 12f, 0f, 0f) // gyro motion is only drawn, never a shot
-        r.onGravity(0f, 0f, 9.8f)
+        r.onGravity(15 * ms, 0f, 0f, 9.8f)
         r.onButton(20 * ms)
         r.onPhone(round("quickDraw").copy(mode = "result"))
         r.onPhone(round("quickDraw").copy(mode = "result")) // sent only once
@@ -74,9 +74,18 @@ class GameRunnerTest {
     @Test
     fun shotsCarryTheBarrelAngle() {
         runner.onPhone(round("quickDraw").copy(startNs = 1000 * ms))
-        runner.onGravity(0f, 9.8f * 0.5f, 9.8f * 0.866f) // top edge 30 degrees above level
+        runner.onGravity(0, 0f, 9.8f * 0.5f, 9.8f * 0.866f) // top edge 30 degrees above level
         runner.onButton(9 * ms)
         assertEquals(listOf("quickDraw flick r7 phone=9 server=1009 v=30.0"), sent)
+    }
+
+    @Test
+    fun aLatePressIsJudgedByTheAngleAtThePressNotNow() {
+        runner.onPhone(round("quickDraw").copy(startNs = 1000 * ms))
+        runner.onGravity(100 * ms, 0f, 0f, 9.8f) // level when the button goes down
+        runner.onGravity(250 * ms, 0f, 9.8f * 0.5f, 9.8f * 0.866f) // the arm has moved on to 30 degrees
+        runner.onButton(110 * ms) // delivered late, stamped with the press time
+        assertEquals(listOf("quickDraw flick r7 phone=110 server=1110 v=0.0"), sent)
     }
 
     @Test

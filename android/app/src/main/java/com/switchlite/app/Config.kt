@@ -19,6 +19,7 @@ object Config {
 
 /** Detector thresholds. All untuned: set them from real traces. */
 object DetectorConfig {
+    const val ANGLE_HISTORY_NS = 1_000_000_000L // how far back a button press can look up the barrel angle
     const val FLICK_RAD_S = 8.0
     const val FLICK_REFRACTORY_NS = 500_000_000L
     const val SWING_RAD_S = 6.0

@@ -89,7 +89,7 @@ export class Referee {
   command(c: CommandMessage) {
     switch (c.cmd) {
       case "pick":
-        if (this.phase === "menu") this.pick(c.game);
+        if (this.phase === "menu" && Object.hasOwn(TITLES, c.game)) this.pick(c.game);
         break;
       case "continue":
         if (this.phase === "result") this.advance();
@@ -107,6 +107,7 @@ export class Referee {
         this.toMenu(); // works from any screen: the way out when something looks stuck
         break;
       case "speaker":
+        if (!Number.isFinite(c.deltaMs)) break; // NaN would be saved to the calibration file
         this.speakerDelayMs = Math.min(C.SPEAKER_DELAY_MAX_MS, Math.max(0, this.speakerDelayMs + c.deltaMs));
         this.env.onSpeakerChange?.(this.speakerDelayMs);
         break;

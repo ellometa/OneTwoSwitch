@@ -1,5 +1,6 @@
 // Two pretend phones plus a pretend lobby that play one match against the running server.
 //   npm run fake -- quickDraw|samurai|zen
+//   npm run fake -- bot      one pretend opponent for a person with a real phone: it only readies and plays
 // Each phone has its own clock and syncs it with the real ping-pong math, so the whole timing path runs.
 import type { Game, LobbySnapshot, PhoneView, ServerMessage } from "../src/protocol.ts";
 import { estimateOffset, type Sample } from "../src/timesync.ts";
@@ -9,6 +10,7 @@ const game = (process.argv[2] ?? "quickDraw") as Game;
 const MS = 1e6;
 const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 2; // about -3..3
 const FALSE_START_RATE = 0.1;
+const BOT = process.argv[2] === "bot";
 
 let snapshot: LobbySnapshot | undefined;
 let swingAt: number | undefined; // shared so the defender "reacts" to the attacker (server time)
@@ -93,6 +95,7 @@ class FakePhone {
     if (v.mode !== "round") return;
     const start = v.startNs!;
     if (v.game === "quickDraw") {
+      if (BOT) return; // for now the pretend opponent never shoots
       const wait = setInterval(() => {
         if (!snapshot?.cueAtNs) return;
         clearInterval(wait);
@@ -107,6 +110,10 @@ class FakePhone {
         const t = start + 1500 * MS;
         swingAt = t;
         this.at(t, () => this.emit(v, "swing", t));
+      } else if (BOT) {
+        // a real person's swing is not announced, so the bot guesses when to clap
+        const t = start + (800 + Math.random() * 2000) * MS;
+        this.at(t, () => this.emit(v, "clap", t));
       } else {
         const wait = setInterval(() => {
           if (swingAt === undefined) return;
@@ -131,7 +138,7 @@ class FakePhone {
 }
 
 const specs: [string, number, number][] = [["Fake A", 220, 0.5], ["Fake B", 270, 0.8], ["Fake C", 245, 0.65]];
-const phones = specs.slice(0, Number(process.env.PHONES ?? 2)).map(([n, r, m]) => new FakePhone(n, r, m)); // PHONES=3 for round-robin
+const phones = specs.slice(0, BOT ? 1 : Number(process.env.PHONES ?? 2)).map(([n, r, m]) => new FakePhone(n, r, m)); // PHONES=3 for round-robin
 
 // DROP=<seconds>: cut phone A's connection that long after the first round starts
 if (process.env.DROP) {
@@ -159,6 +166,7 @@ lobby.onmessage = (e) => {
   if (snapshot.phase === "round" && snapshot.zen) return; // too chatty
   if (line !== last) console.log(line);
   last = line;
+  if (BOT) return; // the person runs the menu
   if (!started) {
     started = true; // start from a clean menu, whatever the last match left behind
     if (snapshot.phase !== "menu") lobby.send(JSON.stringify({ type: "command", cmd: "menu" }));
@@ -178,7 +186,7 @@ lobby.onmessage = (e) => {
     }
   }
 };
-setTimeout(() => {
+if (!BOT) setTimeout(() => {
   console.log("gave up after 5 minutes");
   process.exit(1);
 }, 300_000);

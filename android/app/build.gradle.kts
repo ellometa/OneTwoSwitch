@@ -14,6 +14,14 @@ android {
         versionName = "0.1"
     }
     buildFeatures { compose = true }
+    buildTypes {
+        release { // the build the server hands to phones: shrunk, about a tenth of the debug size
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.getByName("debug") // same key, so it updates installed debug builds
+        }
+    }
 }
 
 dependencies {
@@ -27,7 +35,7 @@ dependencies {
 // The server tells phones which version its APK has.
 val writeVersion = tasks.register("writeVersion") {
     val code = android.defaultConfig.versionCode.toString()
-    val out = layout.buildDirectory.file("outputs/apk/debug/version.txt")
+    val out = layout.buildDirectory.file("outputs/apk/release/version.txt")
     doLast { out.get().asFile.writeText(code) }
 }
-tasks.configureEach { if (name == "assembleDebug") finalizedBy(writeVersion) }
+tasks.configureEach { if (name == "assembleRelease") finalizedBy(writeVersion) }

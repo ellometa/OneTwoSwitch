@@ -57,8 +57,8 @@ const phoneIps = () => {
 
 // Fixed list of pages: nothing from the URL ever reaches the file system.
 const web = (name: string) => new URL(`../web/${name}`, import.meta.url);
-const apk = new URL("../../android/app/build/outputs/apk/debug/app-debug.apk", import.meta.url);
-const version = new URL("../../android/app/build/outputs/apk/debug/version.txt", import.meta.url);
+const apk = new URL("../../android/app/build/outputs/apk/release/app-release.apk", import.meta.url);
+const version = new URL("../../android/app/build/outputs/apk/release/version.txt", import.meta.url);
 const js = (url: URL) => (): [string, Buffer] => ["text/javascript", readFileSync(url)];
 const three = new URL("../node_modules/three/", import.meta.url);
 const pages: Record<string, () => [type: string, body: Buffer | string] | undefined> = {

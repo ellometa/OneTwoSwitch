@@ -104,3 +104,16 @@ body.menu .player { display: none; }
 /* replay graphs get a solid dark panel, so the lines read against the 3D scene */
 .view, #timeline { background: #0b0908eb; border: 2px solid #a89b88; border-radius: 12px; box-shadow: 0 8px 24px #000a; }
 .info { color: #fff; }
+/* during a replay the verdict moves up, clear of the graph */
+body:has(#timeline:not([hidden])) .kt-slot { min-height: 0; }
+#center, .player { min-width: 0; } /* a long line wraps instead of pushing Player 2 off a narrow screen */
+/* judge phone replay: everything shrinks so the buttons do not cover the graphs */
+.phone body:has(#timeline:not([hidden])) .chip, .phone body:has(#timeline:not([hidden])) #next { display: none; }
+.phone body:has(#timeline:not([hidden])) .player { padding: 4px; }
+.phone body:has(#timeline:not([hidden])) .player .score { font-size: 40px; }
+.phone body:has(#timeline:not([hidden])) .view { max-height: 120px; margin-top: 4px; }
+.phone body:has(#timeline:not([hidden])) .info { font-size: 14px; }
+.phone body:has(#timeline:not([hidden])) #timeline { max-height: 140px; }
+/* judge phone: a smaller count and rule, so the countdown does not cover the instructions */
+.phone .kt-count .kt-text { font-size: 22cqh; }
+.phone #rule { font-size: 16px; }

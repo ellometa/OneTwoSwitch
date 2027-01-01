@@ -12,6 +12,17 @@ Three games, played with the phone as the controller. A laptop or a third phone 
 | Samurai | One swings, one claps to catch the blade. Roles swap each round. | Closest claps to the swing |
 | Zen | Stand still for 20 seconds. | Least motion |
 
+## Screenshots
+The big screen, captured with simulated players.
+
+![Game menu with connected players](docs/screenshots/menu.jpg)
+
+| Quick Draw | Shot replay |
+|---|---|
+| ![Two revolvers in a western town, counting down](docs/screenshots/quick-draw.jpg) | ![Barrel angle of both players around the beep](docs/screenshots/quick-draw-replay.jpg) |
+| **Samurai** | **Zen** |
+| ![The defender scores after a well-timed clap](docs/screenshots/samurai.jpg) | ![Stone stacks on a pond with a calm meter per player](docs/screenshots/zen.jpg) |
+
 ## Two ways to play
 **Phones only (3 phones).** One turns on its hotspot and taps **Host a game**. The others join and type the address it shows.
 Two play, the third is set down as judge screen and speaker, and the judge rotates.
